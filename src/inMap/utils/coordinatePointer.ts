@@ -13,7 +13,7 @@ export const pos = new THREE.Vector3();
  * @param renderer 渲染器大小, 用于计算NDC
  * @returns
  */
-export const listen = (e: MouseEvent, camera: THREE.Camera, renderer: THREE.WebGLRenderer) => {
+export const getXZPosition = (e: MouseEvent, camera: THREE.Camera, renderer: THREE.WebGLRenderer) => {
   // 将鼠标屏幕坐标转换为NDC标准化设备坐标 (-1 到 +1)
   mouse.x = (e.clientX / renderer.domElement.clientWidth) * 2 - 1;
   mouse.y = -(e.clientY / renderer.domElement.clientHeight) * 2 + 1;

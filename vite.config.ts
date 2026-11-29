@@ -4,6 +4,7 @@ import vueJsx from "@vitejs/plugin-vue-jsx";
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import viteMockPlugin from "./plugins/vite-mock-plugin";
 
 const projectRoot = path.dirname(fileURLToPath(import.meta.url));
 const resolveProject = (relativePath: string) => path.resolve(projectRoot, relativePath);
@@ -34,6 +35,7 @@ export default defineConfig(({ command, mode }) => ({
   resolve: {
     alias: [
       { find: "@", replacement: resolveProject("src") },
+      { find: "@assets", replacement: resolveProject("assets") },
       { find: "@core", replacement: resolveProject("core") },
       { find: "@libs", replacement: resolveProject("libs") },
       { find: /^three\/addons\//, replacement: resolveProject("libs/three.js-r170/examples/jsm") + "/" },
@@ -45,7 +47,7 @@ export default defineConfig(({ command, mode }) => ({
     ],
   },
   optimizeDeps: { include: ["three"] },
-  plugins: [vue(), vueJsx()],
+  plugins: [vue(), vueJsx(), viteMockPlugin({ entries: resolveProject("mock") })],
   server: {
     port: 8056,
     host: true,

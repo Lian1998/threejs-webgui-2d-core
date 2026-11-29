@@ -27,7 +27,7 @@ injectRootCssVars("ant-design-vue-theme-token", getAntDesignVueCurrentToken());
 
 import { DOMElements } from "./index";
 import { onMounted, onUnmounted } from "vue";
-import { listen } from "@/inMap/utils/coordinatePointer";
+import { getXZPosition } from "@/inMap/utils/coordinatePointer";
 import { coordinateTrans } from "@/inMap/utils/coordinateTrans";
 import { ViewportResizeDispatcher } from "@core/legacy/index";
 const _onMounted = () => {
@@ -48,7 +48,7 @@ const _onMounted = () => {
       const canvas = viewportEl.querySelector("canvas");
       const { camera, renderer } = ViewportResizeDispatcher.getClassInstance<ViewportResizeDispatcher>(0);
       canvas.addEventListener("pointermove", (e) => {
-        const { x, z } = listen(e, camera, renderer);
+        const { x, z } = getXZPosition(e, camera, renderer);
         const [x1, z1] = coordinateTrans(x, z);
         positionEl.innerHTML = `EPSG:3857 ${x.toFixed(1)},${z.toFixed(1)}, Logic ${x1.toFixed(1)}, ${z1.toFixed(1)}`;
       });

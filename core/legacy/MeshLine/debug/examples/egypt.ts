@@ -224,7 +224,7 @@ scene.add(group0);
 }
 
 //////////////////////////////////////// 坐标定位 ////////////////////////////////////////
-import { getXZPosition } from "@/inMap/utils/pointerCoordinates";
+import { getXZPosition } from "@/inMap/utils/coordinatePointer";
 {
   const coordinatesEl = document.querySelector("#coordinates");
   ViewportResizeDispatcher.getClassInstance<ViewportResizeDispatcher>().viewportElement.addEventListener("mousemove", (e) => {
