@@ -58,7 +58,7 @@ const patchSocketioEventPayload = (event: SocketioDispatchEvent, response: any, 
  * 3. 监听messageReal时按订阅事件点发出对应事件
  */
 export class SocketioMainModule {
-  static manager = new Manager("/socket", {
+  static manager = new Manager(import.meta.env.VITE_SOCKET_SERVICE, {
     autoConnect: false, // 是否自动连接
     reconnection: true, // 是否自动重新连接
     reconnectionAttempts: 3, // 重新连接尝试次数

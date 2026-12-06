@@ -1,6 +1,9 @@
+import { ASCMap } from ".";
+import { STSMap } from ".";
+import { AGVMap } from ".";
+
 import { socketioMainModule } from "@/classes/SocketioHelper";
 import { SocketioSubModule } from "@/classes/SocketioHelper";
-
 export const socketioSubModule_map = new SocketioSubModule(socketioMainModule);
 export const socketioSubModule_datascreen = new SocketioSubModule(socketioMainModule);
 export const socketioSubModule_datascreen_vesselVisitStatistics = new SocketioSubModule(socketioMainModule);
@@ -12,7 +15,17 @@ export const socketioSubModule_infocard_container = new SocketioSubModule(socket
 
 /** 初始化所有地图加载需要的Socket接口 */
 export const initWebSocketData = async () => {
-  return new Promise((resolve, reject) => resolve(true));
+  return new Promise((resolve, reject) => {
+    socketioSubModule_map.registerListener("initDevice", (itemValue) => {
+      for (const element of itemValue[0].itemValue) STSMap.set(element.cheId, element);
+      for (const element of itemValue[1].itemValue) AGVMap.set(element.cheId, element);
+      for (const element of itemValue[2].itemValue) ASCMap.set(element.cheId, { cheId: element.cheId, positions: new Array(2) });
+      resolve(itemValue);
+      socketioSubModule_map.dispose(); // 只获取初始化数据
+    });
+
+    socketioSubModule_map.subReal(undefined, "initDevice");
+  });
 };
 
 export { socketioMainModule };

@@ -43,6 +43,7 @@
     "@vitejs/plugin-vue": "~6.0.4",
     "@vitejs/plugin-vue-jsx": "~5.1.4",
     "ant-design-vue": "~4.2.6",
+    "axios": "^1.22.0",
     "dayjs": "~1.11.19",
     "lodash-es": "~4.17.23",
     "normalize.css": "~8.0.1",

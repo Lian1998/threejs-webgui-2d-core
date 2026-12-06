@@ -155,11 +155,11 @@ export const WithDebugGUI = <TBase extends Constructor>(Base: TBase) => {
   abstract class WithDebugGUIClass extends Base {
     constructor(...args: any[]) {
       super(...args);
-      DebugGUIRegistry.register(this);
+      // DebugGUIRegistry.register(this); // 关闭默认注册
     }
 
     unregisterDebugGUI(): void {
-      DebugGUIRegistry.unregister(this);
+      // DebugGUIRegistry.unregister(this); // 关闭默认注册
     }
   }
 

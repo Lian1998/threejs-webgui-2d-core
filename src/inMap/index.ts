@@ -7,9 +7,13 @@ import { boudingViewport } from "@/inMap/viewport";
 import { ensureWebGL2Available } from "@/inMap/utils/common";
 import { initBaseMap } from "@/inMap/baseMap";
 import { initRestfulData } from "@/data/initRestfulData";
-import { socketioSubModule_map } from "@/data/initWebSocketData";
+import { initWebSocketData, socketioSubModule_map } from "@/data/initWebSocketData";
 
+import { coordinateTrans_cm } from "@/inMap/utils/coordinateTrans";
 import { AGV } from "@/classes/Devices/AGV";
+import { STS } from "@/classes/Devices/STS";
+import { ASC } from "@/classes/Devices/ASC";
+import { YardMap, ASCMap, AGVMap, STSMap } from "@/data";
 
 export async function init() {
   // 检测当前浏览器是否支持WebGL2
@@ -46,24 +50,36 @@ export async function init() {
 
   // dev模式时启动调试面板
   if (import.meta.env.DEV) void DebugGUIManager.instance.mount({ title: "WebGUI Debug", width: 340, closed: true });
+  Promise.all([initRestfulData(), initWebSocketData()])
+    .then(() => {})
+    .finally(() => {
+      // ASC随机设备位置
+      ASCMap.forEach((value, key) => {
+        const yardNo = `B${key.slice(2, 4)}`; // 根据YC的名字计算出所在的堆场, 从而计算出设备的坐标
+        const yardItem = YardMap.get(yardNo);
+        const startZ = yardItem.defs.min[1];
+        const endZ = yardItem.defs.max[1];
+        const centerX = (yardItem.defs.min[0] + yardItem.defs.max[0]) / 2;
+        const inBlockSeq = Number.parseInt(key.slice(4));
+        const centerZ = (startZ + endZ) / 2.0 + Math.random() * ((endZ - startZ) / 2.0) * (inBlockSeq - 1.5) * 2.0; // 这里用随机值
+        value.positions[0] = centerX;
+        value.positions[1] = centerZ;
+      });
 
-  const igvInstance = new AGV("V001");
+      // 1. 显示3大设备
+      AGVMap.forEach((value, key) => {
+        const igvInstance = new AGV(key);
+        ThreejsGroups.Meshes.add(igvInstance.pool.agvBase);
+        const { AGVX, AGVY } = value;
+        const _coord = coordinateTrans_cm(AGVX, AGVY);
+        console.log(key, [AGVX, AGVY], _coord);
+        igvInstance.pool.agvBase.position.set(_coord[0], 0.0, _coord[1]);
+      });
 
-  ThreejsGroups.Meshes.add(igvInstance.pool.agvBase);
-  igvInstance.pool.agvBase.position.set(565816.5, 0.0, -2397680.7);
+      // 2. 显示堆场编号
 
-  initRestfulData().then(() => {
-    socketioSubModule_map.registerListener<{
-      updated: number; // 1750300090863
-      AGVX: number; // 20600
-      AGVY: number; // 23600
-      Heading: number; // 9000
-    }>(`DF.VMS.V001.AhtRealStatus`, (itemValue, response) => {
-      console.log(`DF.VMS.V001.AhtRealStatus`, itemValue, response);
+      // 3. 显示禁行区
     });
-
-    socketioSubModule_map.subReal(undefined, `DF.VMS.V001.AhtRealStatus`);
-  });
 
   const animate = () => {
     renderer.render(ThreejsGroups.BaseMap, orthoCamera);

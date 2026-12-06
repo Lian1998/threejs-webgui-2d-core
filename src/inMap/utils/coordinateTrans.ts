@@ -11,30 +11,30 @@ export const LOGIC_CENTER = [LOGIC_CENTER_X, LOGIC_CENTER_Y];
 
 /** 逻辑 => EPSG:3857 */
 export const coordinateTrans_mm = (x: number, y: number): [number, number] => {
-  return [LOGIC_CENTER_X - x / 1000.0, y / 1000.0 - LOGIC_CENTER_Y];
+  return [LOGIC_CENTER_X - x / 1000.0, LOGIC_CENTER_Y - y / 1000.0];
 };
 
 /** 逻辑 => EPSG:3857 */
 export const coordinateTrans_cm = (x: number, y: number) => {
-  return [LOGIC_CENTER_X - x / 100.0, y / 100.0 - LOGIC_CENTER_Y];
+  return [LOGIC_CENTER_X - x / 100.0, LOGIC_CENTER_Y - y / 100.0];
 };
 
 /** 逻辑 => EPSG:3857 */
 export const coordinateTrans = (x: number, y: number): [number, number] => {
-  return [LOGIC_CENTER_X - x, y - LOGIC_CENTER_Y];
+  return [LOGIC_CENTER_X - x, LOGIC_CENTER_Y - y];
 };
 
 /** EPSG:3857 => 逻辑 */
 export const _coordinateTrans_mm = (x: number, y: number): [number, number] => {
-  return [1000.0 * (LOGIC_CENTER_X - x), 1000.0 * (y - LOGIC_CENTER_Y)];
+  return [1000.0 * (LOGIC_CENTER_X - x), 1000.0 * (LOGIC_CENTER_Y - y)];
 };
 
 /** EPSG:3857 => 逻辑 */
 export const _coordinateTrans_cm = (x: number, y: number): [number, number] => {
-  return [100.0 * (LOGIC_CENTER_X - x), 100.0 * (y - LOGIC_CENTER_Y)];
+  return [100.0 * (LOGIC_CENTER_X - x), 100.0 * (LOGIC_CENTER_Y - y)];
 };
 
 /** EPSG:3857 => 逻辑 */
 export const _coordinateTrans = (x: number, y: number): [number, number] => {
-  return [LOGIC_CENTER_X - x, y - LOGIC_CENTER_Y];
+  return [LOGIC_CENTER_X - x, LOGIC_CENTER_Y - y];
 };

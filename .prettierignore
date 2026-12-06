@@ -1,6 +1,5 @@
 # PipeLine
 .vite
-.env
 .husky
 assets
 libs
@@ -8,8 +7,6 @@ public
 pnpm-*.yaml
 tsconfig.json
 tsconfig.node.json
-*rc.cjs
-vite.config.ts
 
 # Suffix
 *.json
