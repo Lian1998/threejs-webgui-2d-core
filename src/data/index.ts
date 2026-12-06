@@ -44,7 +44,6 @@ export const ASCMap = new Map<
   string,
   {
     cheId: "YC092";
-    positions: Array2<number>;
   }
 >();
 
@@ -61,12 +60,12 @@ export const BlockMap = new Map();
 export const PreDefBlockMap = new Map<
   string,
   {
-    areaName: "A.B07.018";
-    x: 579500;
-    y: 347750;
-    hl: 2000;
-    hw: 9690;
-    type: 0;
-    degree: 0;
+    areaName: string; // "A.B07.018";
+    x: number; // 579500;
+    y: number; // 347750;
+    hl: number; //  2000;
+    hw: number; // 9690;
+    type: number; //  0;
+    degree: number; //  0;
   }
 >();

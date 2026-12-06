@@ -47,11 +47,20 @@ const _onMounted = () => {
       const positionEl = document.querySelector("#gui-footer-position");
       const canvas = viewportEl.querySelector("canvas");
       const { camera, renderer } = ViewportResizeDispatcher.getClassInstance<ViewportResizeDispatcher>(0);
+      const pointerValue = { x: 0.0, y: 0.0 };
       canvas.addEventListener("pointermove", (e) => {
         const { x, z } = getXZPosition(e, camera, renderer);
         const [x1, z1] = coordinateTrans(x, z);
         positionEl.innerHTML = `EPSG:3857 ${x.toFixed(1)},${z.toFixed(1)}, Logic ${x1.toFixed(1)}, ${z1.toFixed(1)}`;
+        ((pointerValue.x = x), (pointerValue.y = z));
       });
+
+      if (import.meta.env.MODE === "development")
+        window.addEventListener("keydown", (e) => {
+          if (e.code === "KeyS") {
+            console.log(`${pointerValue.x}, ${pointerValue.y}`);
+          }
+        });
     });
   });
 };

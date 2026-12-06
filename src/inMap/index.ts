@@ -51,10 +51,30 @@ export async function init() {
   // dev模式时启动调试面板
   if (import.meta.env.DEV) void DebugGUIManager.instance.mount({ title: "WebGUI Debug", width: 340, closed: true });
   Promise.all([initRestfulData(), initWebSocketData()])
-    .then(() => {})
+    .then(async () => {
+      await import("./layers/preDefBlockLayer").then(({ initLayer }) => initLayer());
+    })
     .finally(() => {
-      // ASC随机设备位置
+      AGVMap.forEach((value, key) => {
+        const igvInstance = new AGV(key);
+        ThreejsGroups.Meshes.add(igvInstance.pool.agvBase);
+        const { AGVX, AGVY, Heading } = value;
+        igvInstance.setPosition([AGVX, AGVY]);
+        igvInstance.setRotation(Heading);
+      });
+
+      STSMap.forEach((value, key) => {
+        const stsInstance = new STS(key);
+        ThreejsGroups.Meshes.add(stsInstance.pool.stsGantry);
+        const { GantryPos, MtTrolleyPos, PtTrolleyPos } = value;
+        stsInstance.setGantryPosition(GantryPos);
+        stsInstance.setMTPosition(MtTrolleyPos);
+        stsInstance.setPTPosition(PtTrolleyPos);
+      });
+
       ASCMap.forEach((value, key) => {
+        const ascInstance = new ASC(key);
+        ThreejsGroups.Meshes.add(ascInstance.pool.ascGantry);
         const yardNo = `B${key.slice(2, 4)}`; // 根据YC的名字计算出所在的堆场, 从而计算出设备的坐标
         const yardItem = YardMap.get(yardNo);
         const startZ = yardItem.defs.min[1];
@@ -62,23 +82,8 @@ export async function init() {
         const centerX = (yardItem.defs.min[0] + yardItem.defs.max[0]) / 2;
         const inBlockSeq = Number.parseInt(key.slice(4));
         const centerZ = (startZ + endZ) / 2.0 + Math.random() * ((endZ - startZ) / 2.0) * (inBlockSeq - 1.5) * 2.0; // 这里用随机值
-        value.positions[0] = centerX;
-        value.positions[1] = centerZ;
+        ascInstance.pool.ascGantry.position.set(centerX, 0.0, centerZ);
       });
-
-      // 1. 显示3大设备
-      AGVMap.forEach((value, key) => {
-        const igvInstance = new AGV(key);
-        ThreejsGroups.Meshes.add(igvInstance.pool.agvBase);
-        const { AGVX, AGVY } = value;
-        const _coord = coordinateTrans_cm(AGVX, AGVY);
-        console.log(key, [AGVX, AGVY], _coord);
-        igvInstance.pool.agvBase.position.set(_coord[0], 0.0, _coord[1]);
-      });
-
-      // 2. 显示堆场编号
-
-      // 3. 显示禁行区
     });
 
   const animate = () => {

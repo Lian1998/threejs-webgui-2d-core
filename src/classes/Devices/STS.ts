@@ -43,13 +43,13 @@ export class STS implements GpuPickFeature {
     const stsMT = new Sprite2D({
       url: "/resource/sprites/STS_Trolley.png",
       mpp: calculateMpp(18, 522),
-      multiplyColor: new THREE.Color(Tinycolor(normalColor.tinyColor.getOriginalInput()).darken(10).toHexString()),
+      multiplyColor: new THREE.Color(Tinycolor(normalColor.tinyColor.getOriginalInput()).darken(20).toHexString()),
       renderOrder: ThreejsRenderOrder.STS_TROLLEY,
     });
     const stsPT = new Sprite2D({
       url: "/resource/sprites/STS_Trolley.png",
       mpp: calculateMpp(18, 522),
-      multiplyColor: new THREE.Color(Tinycolor(normalColor.tinyColor.getOriginalInput()).darken(10).toHexString()),
+      multiplyColor: new THREE.Color(Tinycolor(normalColor.tinyColor.getOriginalInput()).darken(20).toHexString()),
       renderOrder: ThreejsRenderOrder.STS_TROLLEY,
     });
     const stsLabel = new SDFText2D({
@@ -120,4 +120,16 @@ export class STS implements GpuPickFeature {
     });
     stsLabel.renderOrder = ThreejsRenderOrder.STS_LABEL;
   };
+
+  setGantryPosition(value: number) {
+    this.pool.stsGantry.position.set(567297.1438070951 - value / 100.0, 0, -2397676.9789299914);
+  }
+
+  setMTPosition(value: number) {
+    this.pool.stsMT.position.set(0, 0, -value / 100.0);
+  }
+
+  setPTPosition(value: number) {
+    this.pool.stsPT.position.set(0, 0, -value / 100.0);
+  }
 }

@@ -32,9 +32,9 @@ export class ASC implements GpuPickFeature {
     });
     const ascMT = new Sprite2D({
       url: "/resource/sprites/STS_Trolley.png",
-      mpp: calculateMpp(18, 87),
+      mpp: calculateMpp(18, 522),
       renderOrder: ThreejsRenderOrder.ASC_TROLLEY,
-      multiplyColor: new THREE.Color(Tinycolor(normalColor.tinyColor.getOriginalInput()).darken(10).toHexString()),
+      multiplyColor: new THREE.Color(Tinycolor(normalColor.tinyColor.getOriginalInput()).darken(20).toHexString()),
     });
     ascMT.rotateY(Math.PI / 2);
     ascMtPviot.add(ascMT);

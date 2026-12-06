@@ -7,6 +7,8 @@ import { calculateMpp } from "@/inMap/utils/ratio";
 import { orthoCamera, MAP_DEFAULT_ZOOM } from "@/inMap/viewport";
 import { getColorRuntime } from "@/themes/ColorPaletteManager/index";
 
+import { coordinateTrans_cm } from "@/inMap/utils/coordinateTrans";
+
 /** Automated Guided Vehicle. */
 export class AGV implements GpuPickFeature {
   static codeSelected = undefined;
@@ -42,9 +44,6 @@ export class AGV implements GpuPickFeature {
 
     const invQuat = new THREE.Quaternion();
     agvLabel.onBeforeRender = () => {
-      const scale = MAP_DEFAULT_ZOOM / orthoCamera.zoom;
-      const scalar = 0.6 * THREE.MathUtils.clamp(scale, 1.0, 1.5);
-      agvLabel.scale.setScalar(scalar);
       agvLabel.position.copy(agvLabelPviot.position);
       invQuat.copy(agvBase.quaternion).invert();
       agvLabel.quaternion.copy(invQuat);
@@ -91,5 +90,17 @@ export class AGV implements GpuPickFeature {
   unfocused = () => {
     this.pool.agvLabel.material["uniforms"].uBackgroundColor.value.set(0xffffff);
     this.pool.agvLabel.renderOrder = ThreejsRenderOrder.AGV_LABEL;
+  };
+
+  /** 设置车辆位置 */
+  setPosition = (coord: Array2<number>) => {
+    const _coord = coordinateTrans_cm(coord[0], coord[1]);
+    this.pool.agvBase.position.set(_coord[0], 0.0, _coord[1]);
+  };
+
+  /** 设置车辆旋转 */
+  setRotation = (rotation: number) => {
+    const _rotation = rotation / 100.0;
+    this.pool.agvBase.rotation.set(0.0, (_rotation / 180) * Math.PI, 0.0);
   };
 }
