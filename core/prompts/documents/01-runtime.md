@@ -1,18 +1,28 @@
-# 从用户 API 到一帧提交
+# 用户API整理资源 到 一帧提交
+组合入口 [Viewer2D](../../core/Viewer2D.ts) 完成一系列初始化动作, 作为全局的上下文容器:
 
-## 组合入口
+1. 管理二维视口能力 
+   1. `viewport` [Viewport2D](../../core/viewport/Viewport2D.ts)
+2. 逻辑图元管理能力
+   1. `primitives` [PrimitiveFactory](../../core/primitives/PrimitiveFactory.ts), [BasePrimitive(PrimitiveHandle)](../../core/primitives/PrimitiveHandle.ts)
+   2. `entities` [EntityRegistry](../../core/composition/EntityRegistry.ts)
+   3. `registry` [PrimitiveRegistry](../../core/primitives/PrimitiveRegistry.ts)
+3. 批量渲染能力
+   1. `batches` [BatchManager](../../core/batches/BatchManager.ts), [MergedBatchBackend(PrimitiveRenderBackend)](../../core/render/shared/MergedBatchBackend.ts)
+4. 资源管理能力
+   1. `resourceStore` [ResourceStore](../../core/resources/ResourceStore.ts)
+   2. `spriteAtlas` [SpriteAtlas](../../core/resources/SpriteAtlas.ts)
+   3. `glyphAtlas` [GlyphAtlas](../../core/resources/GlyphAtlas.ts)
+5. 图层管理能力
+   1. `layers` [LayerManager](../../core/layers//LayerManager.ts)
+6. 帧调度管理能力
+   1. `scheduler` [FrameScheduler](../../core/scheduler/FrameScheduler.ts)
+7. 造成新的RAF
+   1. `motion` [MotionController](../../core/motion/MotionController.ts)
+   2. `picking` [GpuPicker](../../core/picking/GpuPicker.ts)
+   3. `interaction` [InteractionController](../../core/interaction/InteractionController.ts)
 
-[Viewer2D.ts](../../core/Viewer2D.ts) 创建 canvas 和 `THREE.WebGLRenderer`, 设置输出色彩空间和背景. 随后组装如下对象:
-
-1. `Viewport2D` 主维护 视口尺寸(size), 视口中心(center) 和 视口缩放(scale).
-2. `LayerManager`, `PrimitiveRegistry`, `ResourceStore` 需要保存当前 Viewer 的逻辑状态, 资源索引等. 提供图层管理, 图元原理, 
-3. `SpriteAtlas` 和 `GlyphAtlas(FontStore)` 需要保存当前 Viewer 的 ResourceStore 索引, 提供 精灵图片 以及 字形区域
-4. `BatchManager` 注册 Polygon, Line, Sprite, Text 四种 backend.
-5. `FrameScheduler` 接收 flushUpdates/renderColor/afterRender 管线.
-6. `PrimitiveFactory` 把变更通知接到 registry, prepare 和 invalidate.
-7. `MotionController`, `GpuPicker`, `InteractionController` 共用上述模块, 而非各自创建 renderer 和帧循环.
-
-构造过程中已建立的模块记录在清理栈中. 中途失败时逆序释放, 防止留下 canvas, RAF 或观察器.
+> 整个构造过程中已建立的模块记录用 `own` 函数记录在清理栈中. 发生中途失败时逆序释放(防止留下 canvas, RAF 或观察器).
 
 ## 创建图元
 
@@ -26,20 +36,17 @@ const body = view.primitives.addPolygon({
   geometry: {
     type: "Polygon",
     polygon: {
-      outer: [
-        [-2, -1],
-        [2, -1],
-        [2, 1],
-        [-2, 1],
-      ],
-    },
+      outer: [ [-2, -1], [2, -1], [2, 1], [-2, 1] ] },
   },
   fill: "#62bed5",
 });
 body.setPosition([10, 20]);
 ```
 
-`PrimitiveFactory.create` 向 `PrimitiveRegistry.identity` 申请逻辑 ID, 插入序号, RGB24 pickId 和 generation. 构造 `PolygonPrimitive` 时复制并校验输入. 构造失败会归还身份槽位, 成功才登记到 registry.
+> PrimitiveKind 包含 "polygon" | "line" | "sprite" | "text"  
+> DirtyKind 包含 "transform" | "style" | "geometry" | "resource" | "order" | "visibility"  
+
+`PrimitiveFactory.addPolygon` => `PrimitiveFactory.create` 向 `PrimitiveRegistry.identity` 申请 logicalId(标记图元), sequence(插入顺序), (RGB24)pickId(用于渲染拾取通道颜色) 和 generation(图元id所对应的版本). 构造 `PolygonPrimitive` 时复制并校验输入. 构造失败会归还身份槽位, 成功才登记到 registry.
 
 创建后的 handle 是稳定逻辑对象. 多个 handle 可以合成同一个 Mesh, 同一个 handle 也可能拆成多个 GPU 片段. 业务不要保存 GPU 槽位作为图元身份.
 
