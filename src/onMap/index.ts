@@ -1,5 +1,13 @@
 import { ref } from "vue";
 
+export interface MapViewport {
+  canvas: HTMLCanvasElement;
+  getCoordinates(event: PointerEvent): readonly [number, number];
+  dispose?(): void;
+}
+
+export type StartMap = (container: HTMLElement) => MapViewport | Promise<MapViewport>;
+
 export const DOMElements: { [key: string]: HTMLElement } = {
   containerEl: undefined,
   viewportEl: undefined,

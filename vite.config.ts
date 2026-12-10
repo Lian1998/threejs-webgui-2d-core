@@ -20,6 +20,7 @@ export default defineConfig(({ command, mode }) => ({
   resolve: {
     alias: [
       { find: "@", replacement: resolveProject("src") },
+      { find: "@2dmapv3", replacement: resolveProject("src-2dmapv3") },
       { find: "@assets", replacement: resolveProject("assets") },
       { find: "@core", replacement: resolveProject("core") },
       { find: "@libs", replacement: resolveProject("libs") },
@@ -48,11 +49,10 @@ export default defineConfig(({ command, mode }) => ({
     assetsInlineLimit: 10240,
     outDir: "dist",
     emptyOutDir: true,
-    // 常规构建保留旧 source 页面, 调试产物只在显式 build:debug 中生成.
     rollupOptions: {
-      // 独立单元产物只包含新 refactor 页面和索引, 遗留示例仍保留原构建入口.
       input: {
         index: resolveProject("multi-pages/index.html"),
+        map2dV3: resolveProject("multi-pages/2dmapv3.html"),
       },
     },
   },

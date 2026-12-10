@@ -33,6 +33,8 @@
 
     "paths": {
       "@/*": [ "./src/*" ],
+      "@/2dmapv3": ["./src-2dmapv3"],
+      "@2dmapv3/*": [ "./src-2dmapv3/*" ],
       "@core/*": [ "./core/*" ],
       "@assets/*": [ "./assets/*" ],
       "@libs/*": [ "./libs/*" ],
@@ -53,6 +55,7 @@
     "multi-pages/**/*.ts",
     "src/**/*.ts",
     "src/**/*.vue",
+    "src-2dmapv3/**/*.ts",
     ".env/vite-env.d.ts",
     "libs/three.js-r170/**/*.js",
     "libs/three-ts-types-r170/**/*.d.ts"

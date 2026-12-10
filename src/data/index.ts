@@ -13,29 +13,29 @@ export const STSMap = new Map<
 export const AGVMap = new Map<
   string,
   {
-    cheId: "V001";
+    cheId: string; // "V001";
     inventory: {
-      cheId: "V001";
+      cheId: string; // "V001";
     };
-    AGVX: 24805;
-    AGVY: 23600;
-    Heading: 9000;
-    EnergyPercent: 44;
-    Fault: 0;
-    Charging: 2;
-    "E-STOP": 0;
+    AGVX: number; // 24805;
+    AGVY: number; // 23600;
+    Heading: number; //  9000;
+    EnergyPercent: number; // 44;
+    Fault: number; // 0;
+    Charging: number; // 2;
+    "E-STOP": number; // 0;
     AhtStatus: {
-      cheId: "V001";
-      heading: 90;
-      location: "PB.PB009";
-      locationX: 248050;
-      locationY: 236000;
-      orientation: "LANDSIDE";
-      remainingFuel: 44;
-      ahtFleet: "YES";
-      controlMode: "Auto";
-      technicalStatus: "GREEN";
-      arrived: false;
+      cheId: string; // "V001";
+      heading: number; // 90;
+      location: string; // "PB.PB009";
+      locationX: number; // 248050;
+      locationY: number; // 236000;
+      orientation: string; // "LANDSIDE";
+      remainingFuel: number; // 44;
+      ahtFleet: string; // "YES";
+      controlMode: string; // "Auto";
+      technicalStatus: string; // "GREEN";
+      arrived: boolean; // false;
     };
   }
 >();

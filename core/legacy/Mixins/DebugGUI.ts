@@ -31,6 +31,11 @@ export interface DebugGUIMountOptions {
   closed?: boolean;
 }
 
+export interface DebugGUIRegistration {
+  label?: string;
+  fields: readonly string[];
+}
+
 /**
  * 装饰器元数据挂在构造函数上, 使用 Symbol.for 可以避免普通属性名冲突,
  * 同时在 HMR/多 bundle 场景下也能复用同一个 key
@@ -47,42 +52,36 @@ const getOwnMeta = (ctor: Function): DebugGUIControlMeta[] => {
   return ctor[DEBUG_GUI_METADATA] as DebugGUIControlMeta[];
 };
 
-/**
- * 收集实例或类上的 GUI 元数据
- * 从父类到子类依次合并, 这样 Mixin/继承链上的调试字段都能显示,
- * 子类同名字段也能覆盖或避免重复显示
- */
+/** 收集实例或类上的 GUI 元数据 */
 export const getDebugGUIMetadata = (instanceOrCtor: object | Function): DebugGUIControlMeta[] => {
+  // 从父类到子类依次合并, 这样 Mixin/继承链上的调试字段都能显示
   const ctor = typeof instanceOrCtor === "function" ? instanceOrCtor : instanceOrCtor.constructor;
-  const chain: Function[] = [];
+  const chain: Function[] = []; // 从传入的 instanceOrCtor 中得到所有的 costructor
   let cursor: any = ctor;
-
   while (cursor && cursor !== Function.prototype) {
     chain.unshift(cursor);
     const proto = Object.getPrototypeOf(cursor.prototype);
     cursor = proto?.constructor;
   }
 
-  const result: DebugGUIControlMeta[] = [];
-  const used = new Set<string>();
-
+  // 遍历链以获取所有元数据
+  const result = new Map<string, DebugGUIControlMeta>();
   for (const item of chain) {
-    const list = (item as any)[DEBUG_GUI_METADATA] as DebugGUIControlMeta[] | undefined;
+    if (!Object.prototype.hasOwnProperty.call(item, DEBUG_GUI_METADATA)) continue;
+    const list = item[DEBUG_GUI_METADATA] as DebugGUIControlMeta[] | undefined;
     if (!list) continue;
     for (const meta of list) {
-      const key = `${meta.folder ?? ""}/${meta.property}`;
-      if (used.has(key)) continue;
-      used.add(key);
-      result.push(meta);
+      result.set(meta.property, meta);
     }
   }
 
-  return result.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  return [...result.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 };
 
-/** 生成属性/方法装饰器, 装饰器本身只登记元数据, 不创建 lil-gui 控件 */
+/** 生成属性/方法装饰器(装饰器本身只登记元数据, 不创建 lil-gui 控件) */
 const createDecorator = (kind: DebugGUIControlKind, options: DebugGUIControlOptions = {}): PropertyDecorator & MethodDecorator => {
   return (target: object, propertyKey: string | symbol) => {
+    if (!isDevMode()) return;
     const ctor = target.constructor;
     const meta = getOwnMeta(ctor);
     const property = String(propertyKey);
@@ -118,48 +117,48 @@ export const GuiVector4 = DebugGUI.vector4;
 export const GuiAction = DebugGUI.action;
 
 /**
- * 开发环境实例注册容器
- * 注意这里不负责实例生命周期业务逻辑, 只记录 "可以被 GUI 扫描" 的对象引用
+ * 装饰器提供字段描述, 业务显式登记实例和字段清单后才创建控件.
+ * 实例可在面板加载前登记, 注销时同步移除控件.
  */
 export class DebugGUIRegistry {
-  private static readonly instances = new Set<object>();
+  private static readonly instances = new Map<object, DebugGUIRegistration>();
   private static readonly listeners = new Set<(instance: object) => void>();
 
-  static register(instance: object): void {
-    // 生产环境不保存实例引用, 避免调试系统影响内存和打包后的行为
-    if (!isDevMode() || !instance) return;
-    if (this.instances.has(instance)) return;
-    this.instances.add(instance);
+  static register(instance: object, registration: DebugGUIRegistration): void {
+    if (!isDevMode()) return;
+    if (registration.fields.length === 0) {
+      this.unregister(instance);
+      return;
+    }
+    this.instances.set(instance, { label: registration.label, fields: [...registration.fields] });
     for (const listener of this.listeners) listener(instance);
   }
 
   static unregister(instance: object): void {
-    this.instances.delete(instance);
+    if (this.instances.delete(instance)) {
+      for (const listener of this.listeners) listener(instance);
+    }
   }
 
   static getInstances(): object[] {
-    return Array.from(this.instances);
+    return Array.from(this.instances.keys());
   }
 
-  static onRegister(listener: (instance: object) => void): () => void {
+  static getRegistration(instance: object): DebugGUIRegistration | undefined {
+    return this.instances.get(instance);
+  }
+
+  static onChange(listener: (instance: object) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
   }
 }
 
-/**
- * Mixin: 构造对象时自动注册到 DebugGUIRegistry
- * 适合 Material Mesh 业务设备类这类希望开发期自动出现在面板里的对象
- */
+/** Mixin函数基类, 目前仅给可调试对象提供主动注销方法 */
 export const WithDebugGUI = <TBase extends Constructor>(Base: TBase) => {
   abstract class WithDebugGUIClass extends Base {
-    constructor(...args: any[]) {
-      super(...args);
-      // DebugGUIRegistry.register(this); // 关闭默认注册
-    }
-
     unregisterDebugGUI(): void {
-      // DebugGUIRegistry.unregister(this); // 关闭默认注册
+      DebugGUIRegistry.unregister(this);
     }
   }
 
@@ -168,7 +167,7 @@ export const WithDebugGUI = <TBase extends Constructor>(Base: TBase) => {
 
 /**
  * lil-gui 面板管理器
- * 它负责把 "装饰器元数据 + 已注册实例" 转换成真实 GUI 控件
+ * 负责把 "装饰器元数据 + 已注册实例" 转换成真实 GUI 控件
  */
 export class DebugGUIManager {
   static readonly instance = new DebugGUIManager();
@@ -176,14 +175,17 @@ export class DebugGUIManager {
   gui: GuiFolder | undefined;
   private rootFolders = new Map<object, GuiFolder>();
   private folderCache = new WeakMap<GuiFolder, Map<string, GuiFolder>>();
-  private unsubscribeRegister: (() => void) | undefined;
+  private unsubscribeChange: (() => void) | undefined;
+  private mountVersion = 0;
 
   async mount(options: DebugGUIMountOptions = {}): Promise<this> {
     if (!isDevMode()) return this;
     if (this.gui) return this;
 
     // 动态导入让 lil-gui 只在开发期需要时加载, 避免主包固定携带调试 UI
+    const version = this.mountVersion;
     const { GUI } = await import("three/addons/libs/lil-gui.module.min.js");
+    if (this.gui || version !== this.mountVersion) return this;
     this.gui = new GUI({
       title: options.title ?? "WebGUI Debug",
       width: options.width ?? 320,
@@ -193,16 +195,17 @@ export class DebugGUIManager {
 
     if (options.closed ?? false) this.gui.close();
 
-    // mount 前已经创建的对象补建面板, mount 后创建的对象通过 onRegister 增量加入
+    // mount 前已登记的对象补建面板, 后续登记变化仅同步对应目录.
     for (const instance of DebugGUIRegistry.getInstances()) this.addInstance(instance);
-    this.unsubscribeRegister = DebugGUIRegistry.onRegister((instance) => this.addInstance(instance));
+    this.unsubscribeChange = DebugGUIRegistry.onChange((instance) => this.refresh(instance));
 
     return this;
   }
 
   destroy(): void {
-    this.unsubscribeRegister?.();
-    this.unsubscribeRegister = undefined;
+    this.mountVersion++;
+    this.unsubscribeChange?.();
+    this.unsubscribeChange = undefined;
     this.rootFolders.clear();
     this.folderCache = new WeakMap();
     this.gui?.destroy();
@@ -222,11 +225,15 @@ export class DebugGUIManager {
   private addInstance(instance: object): void {
     if (!this.gui || this.rootFolders.has(instance)) return;
 
-    const metadata = getDebugGUIMetadata(instance);
+    const registration = DebugGUIRegistry.getRegistration(instance);
+    if (!registration) return;
+    const fields = new Set(registration.fields);
+    const metadata = getDebugGUIMetadata(instance).filter((meta) => fields.has(meta.property));
     if (metadata.length === 0) return;
 
-    const label = this.getInstanceLabel(instance);
+    const label = registration.label ?? this.getInstanceLabel(instance);
     const rootFolder = this.gui.addFolder(label);
+    rootFolder.close();
     this.rootFolders.set(instance, rootFolder);
 
     for (const meta of metadata) this.addControl(rootFolder, instance, meta);

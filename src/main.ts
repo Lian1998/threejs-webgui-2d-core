@@ -1,33 +1,10 @@
-import "normalize.css";
-
-import { createApp } from "vue";
-import Antd from "ant-design-vue";
-
-import { ColorPaletteManager } from "@/themes/ColorPaletteManager/";
-import App from "@/onMap/index.vue";
-
-// dayjs汉化
-import dayjs from "dayjs";
-import "dayjs/locale/zh-cn";
-dayjs.locale("zh-cn");
+import { mountMapApp } from "@/onMap/mount";
 
 export const init = async () => {
-  ColorPaletteManager.instance.init(); // 初始化调色盘插件
-  console.warn(
-    "按下'P'键下载当前的颜色盘配置...",
-    (() => {
-      window.addEventListener("keydown", (e) => {
-        if (e.code === "KeyP") ColorPaletteManager.instance.downloadItemsTemplate();
-      });
-      return ColorPaletteManager.instance.itemsMap;
-    })(),
-  );
-
-  // 挂载vue以及vue的插件
-  const app = createApp(App);
-  app.use(Antd);
-  app.mount("#app");
+  mountMapApp(async () => {
+    const { init } = await import("@/inMap/index");
+    return init();
+  });
 };
 
-// 初始化WebGUI函数, 找到对应的viewport, 挂载threejs画布
-init();
+void init();

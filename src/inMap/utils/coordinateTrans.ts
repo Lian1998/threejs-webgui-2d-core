@@ -12,7 +12,7 @@ export const coordinateTrans_mm = (x: number, y: number): [number, number] => {
 };
 
 /** 逻辑 => EPSG:3857 */
-export const coordinateTrans_cm = (x: number, y: number) => {
+export const coordinateTrans_cm = (x: number, y: number): [number, number] => {
   return [LOGIC_CENTER_X - x / 100.0, y / 100.0 - LOGIC_CENTER_Y];
 };
 

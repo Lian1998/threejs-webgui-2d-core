@@ -86,17 +86,23 @@ export class PrimitiveFactory {
     return this.registry.get(id);
   }
   private create<T extends PrimitiveOptions, H extends BasePrimitive<T>>(constructor: new (kind: PrimitiveKind, options: T, identity: ReturnType<PrimitiveRegistry["identity"]>, context: PrimitiveContext) => H, kind: PrimitiveKind, options: T): H {
-    const identity = this.registry.identity(options.id);
+    const identity = this.registry.identity(options.id); // 申请图元槽位
     let handle: H;
     try {
-      handle = new constructor(kind, options, identity, this.context);
+      handle = new constructor(kind, options, identity, this.context); // 用图元的实现类构造图元
     } catch (error) {
-      this.registry.releaseIdentity(identity);
+      this.registry.releaseIdentity(identity); // 如果构造失败就归还图元槽位
       throw error;
     }
-    this.registry.add(handle);
-    this.invalidate();
-    if (kind === "sprite" || kind === "text") this.prepareHandle(handle);
+    this.registry.add(handle); // 注册图元
+    this.invalidate(); // 标脏
+
+    // 如果是精灵或文字, 那么调用对应backend的prepare函数
+    if (kind === "sprite" || kind === "text") {
+      // core/render/sprites/SpriteBatchBackend.ts
+      // core/render/text/TextBatchBackend.ts
+      this.prepareHandle(handle);
+    }
     return handle;
   }
   private prepareHandle(handle: BasePrimitive<any>): void {

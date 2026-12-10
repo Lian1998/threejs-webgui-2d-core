@@ -19,7 +19,7 @@ export const initWebSocketData = async () => {
     socketioSubModule_map.registerListener("initDevice", (itemValue) => {
       for (const element of itemValue[0].itemValue) STSMap.set(element.cheId, element);
       for (const element of itemValue[1].itemValue) AGVMap.set(element.cheId, element);
-      for (const element of itemValue[2].itemValue) ASCMap.set(element.cheId, { cheId: element.cheId, positions: new Array(2) });
+      for (const element of itemValue[2].itemValue) ASCMap.set(element.cheId, { cheId: element.cheId });
       resolve(itemValue);
       socketioSubModule_map.dispose(); // 只获取初始化数据
     });

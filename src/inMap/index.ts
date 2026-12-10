@@ -7,15 +7,16 @@ import { boudingViewport } from "@/inMap/viewport";
 import { ensureWebGL2Available } from "@/inMap/utils/common";
 import { initBaseMap } from "@/inMap/baseMap";
 import { initRestfulData } from "@/data/initRestfulData";
-import { initWebSocketData, socketioSubModule_map } from "@/data/initWebSocketData";
+import { initWebSocketData } from "@/data/initWebSocketData";
+import { getXZPosition } from "@/inMap/utils/coordinatePointer";
+import type { MapViewport } from "@/onMap";
 
-import { coordinateTrans_cm } from "@/inMap/utils/coordinateTrans";
 import { AGV } from "@/classes/Devices/AGV";
 import { STS } from "@/classes/Devices/STS";
 import { ASC } from "@/classes/Devices/ASC";
 import { YardMap, ASCMap, AGVMap, STSMap } from "@/data";
 
-export async function init() {
+export async function init(): Promise<MapViewport> {
   // 检测当前浏览器是否支持WebGL2
   ensureWebGL2Available();
 
@@ -98,4 +99,12 @@ export async function init() {
     requestAnimationFrame(animate);
   };
   animate();
+
+  return {
+    canvas: renderer.domElement,
+    getCoordinates(event) {
+      const { x, z } = getXZPosition(event, orthoCamera, renderer);
+      return [x, z];
+    },
+  };
 }
