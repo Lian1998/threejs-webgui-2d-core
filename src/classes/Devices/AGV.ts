@@ -5,7 +5,7 @@ import { SDFText2D, Sprite2D } from "@core/legacy/index";
 import { ThreejsRenderOrder } from "@/inMap/variables";
 import { calculateMpp } from "@/inMap/utils/ratio";
 import { orthoCamera, MAP_DEFAULT_ZOOM } from "@/inMap/viewport";
-import { getColorRuntime } from "@/themes/ColorPaletteManager/index";
+import { colorPalette } from "@/themes/ColorPaletteManager";
 
 import { coordinateTrans_cm } from "@/inMap/utils/coordinateTrans";
 
@@ -24,7 +24,7 @@ export class AGV implements GpuPickFeature {
       url: "/resource/sprites/AGV_Base.png",
       mpp: calculateMpp(15, 2330),
       renderOrder: ThreejsRenderOrder.AGV_BASE,
-      multiplyColor: getColorRuntime("VARS.DEVICE_STATUS.NORMAL").threejsColor,
+      multiplyColor: colorPalette.getThreeColor("VARS.DEVICE_STATUS.NORMAL"),
     });
 
     const agvHeader = new Sprite2D({

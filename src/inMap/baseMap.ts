@@ -1,57 +1,164 @@
 import * as THREE from "three";
 import type { FeatureCollection, LineString } from "geojson";
-
 import { ViewportResizeDispatcher } from "@core/legacy/index";
-import { MeshLineGeometry, MeshLineMaterial } from "@core/legacy/MeshLine/";
+import { MeshLineGeometry, MeshLineMaterial, MeshLinePattern } from "@core/legacy/MeshLine/";
 import { MeshPolygonGeometry, MeshPolygonMaterial } from "@core/legacy/MeshPolygon/";
 import { DebugGUIRegistry } from "@core/legacy/Mixins";
-
 import { ThreejsGroups } from "@/inMap/variables";
-import { baseMapStyles } from "./baseMapStyles";
-import tinyColor from "tinycolor2";
 
-/** 初始化 WebGUI 底图, 逐层加载并按业务需求登记材质的调试字段. */
-export const initBaseMap = () => {
+/** 底图按业务图层独立加载, renderOrder 与资源返回顺序无关. */
+export function initBaseMap(): void {
   const { size: resolution } = ViewportResizeDispatcher.getClassInstance<ViewportResizeDispatcher>(0).rect;
 
-  for (const [order, { id, color, width, dash }] of baseMapStyles.entries()) {
-    void fetch(`/mapshaper-qinzhou/${id}.json`)
-      .then(async (response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const data: FeatureCollection<LineString> = await response.json();
-        const fields = ["uColor", "uOpacity"];
-        let mesh: THREE.Mesh<THREE.BufferGeometry, MeshLineMaterial | MeshPolygonMaterial>;
+  void addCoastline(resolution).catch((error) => console.error("[BaseMap] 01_coastline_and_buildings", error));
+  void addRails(resolution).catch((error) => console.error("[BaseMap] 02_rails", error));
+  void addRoadEdges(resolution).catch((error) => console.error("[BaseMap] 05_road_edge", error));
+  void addSolidRoadLanes(resolution).catch((error) => console.error("[BaseMap] 05_road_lane_solid", error));
+  void addTempleBlock(resolution).catch((error) => console.error("[BaseMap] temple_block", error));
+  void addMarks(resolution).catch((error) => console.error("[BaseMap] 07_marks", error));
+}
 
-        if (width !== undefined) {
-          const geometry = new MeshLineGeometry();
-          geometry.setFromMapShaperFeatureCollection(data);
+async function fetchMapLayer(id: string): Promise<FeatureCollection<LineString>> {
+  const response = await fetch(`/mapshaper-qinzhou/${id}.json`);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json();
+}
 
-          const material = new MeshLineMaterial({
-            uResolution: resolution,
-            uColor: new THREE.Color(tinyColor(color).toHexString()),
-            uOpacity: tinyColor(color).getAlpha(),
-            uLineWidth: width,
-            ...(dash && { uUseDash: 1, uDashArray: new THREE.Vector2(...dash) }),
-          });
-          fields.push("uLineWidth");
-          if (dash) fields.push("uUseDash", "uDashArray");
-          mesh = new THREE.Mesh(geometry, material);
-        } else {
-          const geometry = new MeshPolygonGeometry();
-          geometry.setFromMapShaperFeatureCollection(data);
-          mesh = new THREE.Mesh(geometry, new MeshPolygonMaterial({ uResolution: resolution, uColor: new THREE.Color(color) }));
-        }
+async function addCoastline(resolution: THREE.Vector2): Promise<void> {
+  const id = "01_coastline_and_buildings";
+  const data = await fetchMapLayer(id);
+  const geometry = new MeshLineGeometry();
+  geometry.setFromMapShaperFeatureCollection(data);
+  const material = new MeshLineMaterial({
+    uResolution: resolution,
+    uColor: new THREE.Color("#e1e1e1"),
+    uOpacity: 1,
+    uLineWidth: 0.8,
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = id;
+  mesh.renderOrder = 0;
+  mesh.frustumCulled = false;
+  ThreejsGroups.BaseMap.add(mesh);
 
-        mesh.name = id;
-        mesh.renderOrder = order;
-        mesh.frustumCulled = false;
-        ThreejsGroups.BaseMap.add(mesh);
-        if (import.meta.env.DEV) {
-          const material = mesh.material;
-          DebugGUIRegistry.register(material, { label: id, fields });
-          material.addEventListener("dispose", () => DebugGUIRegistry.unregister(material));
-        }
-      })
-      .catch((error) => console.error(`[BaseMap] ${id}`, error));
+  if (import.meta.env.DEV) {
+    DebugGUIRegistry.register(material, { label: id, fields: ["uColor", "uOpacity", "uLineWidth"] });
+    material.addEventListener("dispose", () => DebugGUIRegistry.unregister(material));
   }
-};
+}
+
+async function addRails(resolution: THREE.Vector2): Promise<void> {
+  const id = "02_rails";
+  const data = await fetchMapLayer(id);
+  const geometry = new MeshLineGeometry();
+  geometry.setFromMapShaperFeatureCollection(data);
+  const material = new MeshLineMaterial({
+    uResolution: resolution,
+    uColor: new THREE.Color("#c3c3c3"),
+    uOpacity: 1,
+    uLineWidth: 0.64,
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = id;
+  mesh.renderOrder = 1;
+  mesh.frustumCulled = false;
+  ThreejsGroups.BaseMap.add(mesh);
+
+  if (import.meta.env.DEV) {
+    DebugGUIRegistry.register(material, { label: id, fields: ["uColor", "uOpacity", "uLineWidth"] });
+    material.addEventListener("dispose", () => DebugGUIRegistry.unregister(material));
+  }
+}
+
+async function addRoadEdges(resolution: THREE.Vector2): Promise<void> {
+  const id = "05_road_edge";
+  const data = await fetchMapLayer(id);
+  const geometry = new MeshLineGeometry();
+  geometry.setFromMapShaperFeatureCollection(data);
+  const material = new MeshLineMaterial({
+    uResolution: resolution,
+    uColor: new THREE.Color("#000000"),
+    uOpacity: 1,
+    uLineWidth: 1.6,
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = id;
+  mesh.renderOrder = 2;
+  mesh.frustumCulled = false;
+  ThreejsGroups.BaseMap.add(mesh);
+
+  if (import.meta.env.DEV) {
+    DebugGUIRegistry.register(material, { label: id, fields: ["uColor", "uOpacity", "uLineWidth"] });
+    material.addEventListener("dispose", () => DebugGUIRegistry.unregister(material));
+  }
+}
+
+async function addSolidRoadLanes(resolution: THREE.Vector2): Promise<void> {
+  const id = "05_road_lane_solid";
+  const data = await fetchMapLayer(id);
+  const geometry = new MeshLineGeometry();
+  geometry.setFromMapShaperFeatureCollection(data);
+  const material = new MeshLineMaterial({
+    uResolution: resolution,
+    uColor: new THREE.Color("#9b9b9b"),
+    uOpacity: 1,
+    uLineWidth: 0.8,
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = id;
+  mesh.renderOrder = 3;
+  mesh.frustumCulled = false;
+  ThreejsGroups.BaseMap.add(mesh);
+
+  if (import.meta.env.DEV) {
+    DebugGUIRegistry.register(material, { label: id, fields: ["uColor", "uOpacity", "uLineWidth"] });
+    material.addEventListener("dispose", () => DebugGUIRegistry.unregister(material));
+  }
+}
+
+async function addTempleBlock(resolution: THREE.Vector2): Promise<void> {
+  const id = "temple_block";
+  const data = await fetchMapLayer(id);
+  const geometry = new MeshLineGeometry();
+  geometry.setFromMapShaperFeatureCollection(data);
+  const material = new MeshLineMaterial({
+    uResolution: resolution,
+    uColor: new THREE.Color("#ff0000"),
+    uOpacity: 1,
+    uLineWidth: 3.2,
+    uLinePattern: MeshLinePattern.dash,
+    uDashArray: new THREE.Vector2(15, 10),
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = id;
+  mesh.renderOrder = 4;
+  mesh.frustumCulled = false;
+  ThreejsGroups.BaseMap.add(mesh);
+
+  if (import.meta.env.DEV) {
+    DebugGUIRegistry.register(material, { label: id, fields: ["uColor", "uOpacity", "uLineWidth", "linePattern", "uDashArray"] });
+    material.addEventListener("dispose", () => DebugGUIRegistry.unregister(material));
+  }
+}
+
+async function addMarks(resolution: THREE.Vector2): Promise<void> {
+  const id = "07_marks";
+  const data = await fetchMapLayer(id);
+  const geometry = new MeshPolygonGeometry();
+  geometry.setFromMapShaperFeatureCollection(data);
+  const material = new MeshPolygonMaterial({
+    uResolution: resolution,
+    uColor: new THREE.Color("#000000"),
+    uOpacity: 1,
+  });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.name = id;
+  mesh.renderOrder = 5;
+  mesh.frustumCulled = false;
+  ThreejsGroups.BaseMap.add(mesh);
+
+  if (import.meta.env.DEV) {
+    DebugGUIRegistry.register(material, { label: id, fields: ["uColor", "uOpacity"] });
+    material.addEventListener("dispose", () => DebugGUIRegistry.unregister(material));
+  }
+}

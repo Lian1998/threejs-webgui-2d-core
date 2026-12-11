@@ -1,4 +1,4 @@
-import type { LineDash, LineHandle, Viewer2D } from "@core/index";
+import type { LineDash, LineHandle, PolygonHandle, Viewer2D } from "@core/index";
 import type { LayerHandle } from "@core/layers/LayerManager";
 import { DebugGUIManager } from "@core/dev/gui/DebugGUIManager";
 import { DebugRegistry } from "@core/dev/gui/DebugRegistry";
@@ -10,13 +10,7 @@ interface LineStyle {
   handles: LineHandle[];
 }
 
-interface BaseMapLayer {
-  layer: LayerHandle;
-  color: string;
-  opacity: number;
-  setColor: (value: string) => void;
-  line?: LineStyle;
-}
+export type BaseMapLayer = { layer: LayerHandle; color: string } & ({ line: LineStyle; polygon?: never } | { polygon: PolygonHandle; line?: never });
 
 /** 调试一次修改整个底图层的样式, 目录中只登记业务图层. */
 class LayerDebugTarget {
@@ -35,7 +29,8 @@ class LayerDebugTarget {
     return this.style.color;
   }
   set color(value: string) {
-    this.style.setColor(value);
+    if (this.style.polygon) this.style.polygon.setFill(value);
+    else this.style.line.handles.forEach((line) => line.setColor(value));
     this.style.color = value;
   }
 }

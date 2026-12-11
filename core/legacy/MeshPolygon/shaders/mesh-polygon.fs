@@ -1,6 +1,6 @@
 precision highp float;
 
-uniform float uUseShadow;
+uniform bool uUseShadow;
 uniform vec2 uShadowArray;
 uniform vec3 uColor;
 uniform float uOpacity;
@@ -20,7 +20,7 @@ void main() {
 
   vec4 diffuseColor = vec4(uColor, uOpacity);
 
-  if (uUseShadow == 1.0) {
+  if (uUseShadow) {
     vec2 fragPos = gl_FragCoord.xy - vec2(0.5);
     float shadowLength = max(uShadowArray.x, 0.0);
     float gapLength = max(uShadowArray.y, 0.0);

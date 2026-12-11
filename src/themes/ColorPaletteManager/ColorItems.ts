@@ -206,12 +206,8 @@ export const ITEMS_DEV = {
   },
 };
 
-type FlattenObjectKeys<T> = T extends object
-  ? T extends Array<any> | Function | Date | RegExp
-    ? never
-    : {
-        [K in keyof T]: K extends string ? (T[K] extends object ? (T[K] extends Array<any> | Function | Date | RegExp ? K : K | `${K}.${FlattenObjectKeys<T[K]>}`) : K) : never;
-      }[keyof T]
-  : never;
+type ColorPaths<T> = {
+  [K in keyof T & string]: T[K] extends string ? K : `${K}.${ColorPaths<T[K]>}`;
+}[keyof T & string];
 
-export type ITEMS_DEV_KEY = FlattenObjectKeys<typeof ITEMS_DEV>;
+export type ITEMS_DEV_KEY = ColorPaths<typeof ITEMS_DEV>;

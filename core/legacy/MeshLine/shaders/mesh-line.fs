@@ -5,11 +5,11 @@ uniform vec3 uColor;
 uniform float uOpacity;
 uniform vec2 uResolution;
 uniform float uLineWidth;
-
-uniform float uUseDash;
+uniform int uLinePattern;
+const int PATTERN_SOLID = 0;
+const int PATTERN_DASH = 1;
+const int PATTERN_BOX = 2;
 uniform vec2 uDashArray;
-
-uniform float uUseBox;
 uniform vec2 uBoxArray;
 
 in vec2 vUv;
@@ -34,7 +34,7 @@ void main() {
 
   vec4 diffuseColor = vec4(uColor, uOpacity);
 
-  if (uUseDash == 1.0) {
+  if (uLinePattern == PATTERN_DASH) {
     float dashLength = max(uDashArray.x, 0.0);
     float gapLength = max(uDashArray.y, 0.0);
     float period = max(dashLength + gapLength, 1e-6);
@@ -43,7 +43,7 @@ void main() {
     if (phase > dashLength) {
       diffuseColor.a = 0.0;
     }
-  } else if (uUseBox == 1.0) {
+  } else if (uLinePattern == PATTERN_BOX) {
     float axisYFactor = abs(vUv.y - 0.5) * 2.0;
     float boxLineWidth = max(uBoxArray.x, 0.0);
     float lineLimit = boxLineWidth / max(uLineWidth, 1e-6);

@@ -5,7 +5,7 @@ import { SDFText2D } from "@core/legacy/index";
 import { MeshPolygonGeometry } from "@core/legacy/index";
 import { MeshPolygonMaterial } from "@core/legacy/index";
 import { MeshLineGeometry } from "@core/legacy/index";
-import { MeshLineMaterial } from "@core/legacy/index";
+import { MeshLineMaterial, MeshLinePattern } from "@core/legacy/index";
 import { GpuPickManager } from "@core/legacy/GpuPickManager";
 import { GpuPickFeature } from "@core/legacy/interfaces/GpuPickFeature";
 
@@ -149,7 +149,7 @@ export const rebuildPreDefBlockLayer = (data: PreDefBlockItem[]) => {
     uResolution: _resolution,
     uLineWidth: 1.0,
     uColor: new THREE.Color("#000000"),
-    uUseDash: 1,
+    uLinePattern: MeshLinePattern.dash,
     uDashArray: new THREE.Vector2(1, 1),
   });
   const outline = new THREE.Mesh(lineGeometry, lineMaterial);

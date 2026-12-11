@@ -1,105 +1,165 @@
-import Tinycolor from "tinycolor2";
-import type { EntityView, SpriteOptions, Viewer2D } from "@core/index";
+import tinycolor from "tinycolor2";
+import type { Viewer2D } from "@core/index";
 import { AGVMap, ASCMap, STSMap, YardMap } from "@/data";
 import { coordinateTrans_cm } from "@/inMap/utils/coordinateTrans";
-import { getColorRuntime } from "@/themes/ColorPaletteManager";
+import { colorPalette } from "@/themes/ColorPaletteManager";
 import { fromLegacyXZ } from "./coordinates";
-import { bindLabelHighlight, createLabel } from "./mapLabels";
-
-const sprites = {
-  AGV_Base: [2330, 440, 15 / 2330],
-  AGV_Header: [2330, 440, 15 / 2330],
-  ASC_Gantry: [6594, 2400, 54 / 6594],
-  STS_Gantry: [2770, 485, 35 / 610],
-  STS_Trolley: [522, 90, 18 / 522],
-} as const;
+import { bindLabelHighlight, MAP_FONT } from "./mapLabels";
 
 export const DEVICE_LAYER = "devices";
 
 export async function loadDeviceSprites(viewer: Viewer2D): Promise<void> {
-  const results = await Promise.allSettled(Object.keys(sprites).map((id) => viewer.resources.sprites.register({ id, url: `/resource/sprites/${id}.png` })));
+  const results = await Promise.allSettled([
+    viewer.resources.sprites.register({ id: "AGV_Base", url: "/resource/sprites/AGV_Base.png" }),
+    viewer.resources.sprites.register({ id: "AGV_Header", url: "/resource/sprites/AGV_Header.png" }),
+    viewer.resources.sprites.register({ id: "ASC_Gantry", url: "/resource/sprites/ASC_Gantry.png" }),
+    viewer.resources.sprites.register({ id: "STS_Gantry", url: "/resource/sprites/STS_Gantry.png" }),
+    viewer.resources.sprites.register({ id: "STS_Trolley", url: "/resource/sprites/STS_Trolley.png" }),
+  ]);
   for (const result of results) {
     if (!viewer.disposed && result.status === "rejected") console.error("[Map sprites]", result.reason);
   }
 }
 
-export function addDevices(viewer: Viewer2D): void {
-  const normal = getColorRuntime("VARS.DEVICE_STATUS.NORMAL");
-  const tint = normal.threejsColor.getHex();
-  const trolleyTint = Tinycolor(normal.tinyColor.getOriginalInput()).darken(20).toHexString();
-  const activeBackground = { color: 0xffff00, opacity: 0.8, radius: 0.5 };
-
-  const addPart = (entity: EntityView, part: string, image: keyof typeof sprites, order: number, options: Partial<SpriteOptions> = {}) => {
-    const [width, height, metersPerPixel] = sprites[image];
-    const handle = viewer.primitives.addSprite({
-      layer: DEVICE_LAYER,
-      image,
-      order,
-      size: [width * metersPerPixel, height * metersPerPixel],
-      ...options,
-    });
-    entity.addPart(part, handle);
-    return handle;
-  };
+export function addAGVs(viewer: Viewer2D): void {
+  const tint = tinycolor(colorPalette.get("VARS.DEVICE_STATUS.NORMAL")).toHexString();
 
   for (const [code, { AGVX, AGVY, Heading }] of AGVMap) {
     const position = fromLegacyXZ(...coordinateTrans_cm(AGVX, AGVY));
     const rotation = (Heading * Math.PI) / 18000;
     const entity = viewer.entities.create({ id: code, transform: { position, rotation } });
-    const body = addPart(entity, "body", "AGV_Base", 2, { tint });
-    const header = addPart(entity, "header", "AGV_Header", 3);
-    // 车牌锚点跟随车身旋转, 标签文字抵消父变换的角度.
-    const label = createLabel(viewer, {
+    const body = viewer.primitives.addSprite({
       layer: DEVICE_LAYER,
+      image: "AGV_Base",
+      order: 2,
+      size: [15, (440 * 15) / 2330],
+      tint,
+    });
+    entity.addPart("body", body);
+    const header = viewer.primitives.addSprite({
+      layer: DEVICE_LAYER,
+      image: "AGV_Header",
+      order: 3,
+      size: [15, (440 * 15) / 2330],
+    });
+    entity.addPart("header", header);
+
+    // 车牌锚点跟随车身旋转, 文字本身保持正向.
+    const label = viewer.primitives.addText({
+      layer: DEVICE_LAYER,
+      font: MAP_FONT,
       text: code,
       fontSize: 4,
+      color: 0x000000,
+      background: { color: 0xffffff, opacity: 0.8, radius: 0.5 },
+      padding: [0.45, 0.7, 0.45, 0.7],
       order: 10,
       transform: { position: [-10, 0], rotation: -rotation },
     });
     entity.addPart("label", label);
-    bindLabelHighlight([body, header, label], label, { background: activeBackground });
+    bindLabelHighlight([body, header, label], label, { background: { color: 0xffff00, opacity: 0.8, radius: 0.5 } });
   }
+}
 
-  const qcStyle = (state: "DEFAULT" | "SELECTED") => {
-    const text = getColorRuntime(`LABEL.QC.${state}.TEXT`);
-    const background = getColorRuntime(`LABEL.QC.${state}.TEXT_BACKGROUND`);
-    return {
-      color: text.threejsColor.getHex(),
-      background: { color: background.threejsColor.getHex(), opacity: background.alpha.value, radius: 0.5 },
-    };
-  };
+export function addSTSs(viewer: Viewer2D): void {
+  const tint = tinycolor(colorPalette.get("VARS.DEVICE_STATUS.NORMAL")).toHexString();
+  const trolleyTint = tinycolor(tint).darken(20).toHexString();
+  const labelColor = tinycolor(colorPalette.get("LABEL.QC.DEFAULT.TEXT")).toHexString();
+  const labelBackground = tinycolor(colorPalette.get("LABEL.QC.DEFAULT.TEXT_BACKGROUND"));
+  const activeColor = tinycolor(colorPalette.get("LABEL.QC.SELECTED.TEXT")).toHexString();
+  const activeBackground = tinycolor(colorPalette.get("LABEL.QC.SELECTED.TEXT_BACKGROUND"));
 
   for (const [code, { GantryPos, MtTrolleyPos, PtTrolleyPos }] of STSMap) {
     const position = fromLegacyXZ(567297.1438070951 - GantryPos / 100, -2397676.9789299914);
     const entity = viewer.entities.create({ id: code, transform: { position } });
-    const gantry = addPart(entity, "gantry", "STS_Gantry", 6, { tint, transform: { position: [0, 21], rotation: -Math.PI / 2 } });
-    const main = addPart(entity, "mainTrolley", "STS_Trolley", 7, { tint: trolleyTint, transform: { position: [0, MtTrolleyPos / 100 - 36.5] } });
-    const portal = addPart(entity, "portalTrolley", "STS_Trolley", 7, { tint: trolleyTint, transform: { position: [0, PtTrolleyPos / 100 - 45] } });
-    const label = createLabel(viewer, {
+    const gantry = viewer.primitives.addSprite({
       layer: DEVICE_LAYER,
+      image: "STS_Gantry",
+      order: 6,
+      size: [(2770 * 35) / 610, (485 * 35) / 610],
+      tint,
+      transform: { position: [0, 21], rotation: -Math.PI / 2 },
+    });
+    entity.addPart("gantry", gantry);
+    const mainTrolley = viewer.primitives.addSprite({
+      layer: DEVICE_LAYER,
+      image: "STS_Trolley",
+      order: 7,
+      size: [18, (90 * 18) / 522],
+      tint: trolleyTint,
+      transform: { position: [0, MtTrolleyPos / 100 - 36.5] },
+    });
+    entity.addPart("mainTrolley", mainTrolley);
+    const portalTrolley = viewer.primitives.addSprite({
+      layer: DEVICE_LAYER,
+      image: "STS_Trolley",
+      order: 7,
+      size: [18, (90 * 18) / 522],
+      tint: trolleyTint,
+      transform: { position: [0, PtTrolleyPos / 100 - 45] },
+    });
+    entity.addPart("portalTrolley", portalTrolley);
+    const label = viewer.primitives.addText({
+      layer: DEVICE_LAYER,
+      font: MAP_FONT,
       text: code,
       fontSize: 4,
+      color: labelColor,
+      background: { color: labelBackground.toHexString(), opacity: labelBackground.getAlpha(), radius: 0.5 },
+      padding: [0.45, 0.7, 0.45, 0.7],
       order: 9,
       transform: { position: [0, 12] },
-      ...qcStyle("DEFAULT"),
     });
     entity.addPart("label", label);
-    bindLabelHighlight([gantry, main, portal, label], label, qcStyle("SELECTED"));
+    bindLabelHighlight([gantry, mainTrolley, portalTrolley, label], label, {
+      color: activeColor,
+      background: { color: activeBackground.toHexString(), opacity: activeBackground.getAlpha(), radius: 0.5 },
+    });
   }
+}
+
+export function addASCs(viewer: Viewer2D): void {
+  const tint = tinycolor(colorPalette.get("VARS.DEVICE_STATUS.NORMAL")).toHexString();
+  const trolleyTint = tinycolor(tint).darken(20).toHexString();
 
   for (const [code] of ASCMap) {
     const yard = YardMap.get(`B${code.slice(2, 4)}`)?.defs;
-    const sequence = Number.parseInt(code.slice(4));
+    const sequence = Number.parseInt(code.slice(4), 10);
     if (!yard?.min || !yard.max || !Number.isFinite(sequence)) continue;
     const [minX, minZ] = yard.min;
     const [maxX, maxZ] = yard.max;
-    // 初始化接口没有场桥的实时位置, 沿用旧版在所在堆场内取初始位置的规则.
+
+    // 初始化数据没有场桥实时位置, 沿用旧版在所属堆场取初始位置的规则.
     const centerZ = (minZ + maxZ) / 2 + Math.random() * (maxZ - minZ) * (sequence - 1.5);
     const entity = viewer.entities.create({ id: code, transform: { position: fromLegacyXZ((minX + maxX) / 2, centerZ) } });
-    const gantry = addPart(entity, "gantry", "ASC_Gantry", 4, { tint });
-    const trolley = addPart(entity, "trolley", "STS_Trolley", 5, { tint: trolleyTint, transform: { position: [-26, 0], rotation: Math.PI / 2 } });
-    const label = createLabel(viewer, { layer: DEVICE_LAYER, text: code, fontSize: 4, order: 8 });
+    const gantry = viewer.primitives.addSprite({
+      layer: DEVICE_LAYER,
+      image: "ASC_Gantry",
+      order: 4,
+      size: [54, (2400 * 54) / 6594],
+      tint,
+    });
+    entity.addPart("gantry", gantry);
+    const trolley = viewer.primitives.addSprite({
+      layer: DEVICE_LAYER,
+      image: "STS_Trolley",
+      order: 5,
+      size: [18, (90 * 18) / 522],
+      tint: trolleyTint,
+      transform: { position: [-26, 0], rotation: Math.PI / 2 },
+    });
+    entity.addPart("trolley", trolley);
+    const label = viewer.primitives.addText({
+      layer: DEVICE_LAYER,
+      font: MAP_FONT,
+      text: code,
+      fontSize: 4,
+      color: 0x000000,
+      background: { color: 0xffffff, opacity: 0.8, radius: 0.5 },
+      padding: [0.45, 0.7, 0.45, 0.7],
+      order: 8,
+    });
     entity.addPart("label", label);
-    bindLabelHighlight([gantry, trolley, label], label, { background: activeBackground });
+    bindLabelHighlight([gantry, trolley, label], label, { background: { color: 0xffff00, opacity: 0.8, radius: 0.5 } });
   }
 }

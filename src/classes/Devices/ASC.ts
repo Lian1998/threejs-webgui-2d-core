@@ -5,7 +5,7 @@ import { GpuPickManager } from "@core/legacy/GpuPickManager/";
 import { SDFText2D, Sprite2D } from "@core/legacy/index";
 import { ThreejsRenderOrder } from "@/inMap/variables";
 import { calculateMpp } from "@/inMap/utils/ratio";
-import { getColorRuntime } from "@/themes/ColorPaletteManager/index";
+import { colorPalette } from "@/themes/ColorPaletteManager";
 
 /** Automated Stacking Crane. */
 export class ASC implements GpuPickFeature {
@@ -19,7 +19,7 @@ export class ASC implements GpuPickFeature {
     this.code = code;
 
     // 生成关系
-    const normalColor = getColorRuntime("VARS.DEVICE_STATUS.NORMAL");
+    const normalColor = colorPalette.getThreeColor("VARS.DEVICE_STATUS.NORMAL");
 
     const ascMtPviot = new THREE.Object3D();
     ascMtPviot.position.x = -26.0;
@@ -28,13 +28,13 @@ export class ASC implements GpuPickFeature {
       url: "/resource/sprites/ASC_Gantry.png",
       mpp: calculateMpp(54, 6594),
       renderOrder: ThreejsRenderOrder.ASC_GANTRY,
-      multiplyColor: normalColor.threejsColor,
+      multiplyColor: normalColor,
     });
     const ascMT = new Sprite2D({
       url: "/resource/sprites/STS_Trolley.png",
       mpp: calculateMpp(18, 522),
       renderOrder: ThreejsRenderOrder.ASC_TROLLEY,
-      multiplyColor: new THREE.Color(Tinycolor(normalColor.tinyColor.getOriginalInput()).darken(20).toHexString()),
+      multiplyColor: new THREE.Color(Tinycolor(colorPalette.get("VARS.DEVICE_STATUS.NORMAL")).darken(20).toHexString()),
     });
     ascMT.rotateY(Math.PI / 2);
     ascMtPviot.add(ascMT);

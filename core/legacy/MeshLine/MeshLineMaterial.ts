@@ -5,6 +5,9 @@ import { DebugGUI, WithDebugGUI } from "../Mixins/";
 
 // 参考项目: https://github.com/spite/THREE.MeshLine
 
+export const MeshLinePattern = { solid: 0, dash: 1, box: 2 } as const;
+type MeshLinePatternValue = (typeof MeshLinePattern)[keyof typeof MeshLinePattern];
+
 export interface MeshLineMaterialParameters extends THREE.ShaderMaterialParameters {
   /** 线条颜色 */
   uColor?: THREE.Color;
@@ -12,14 +15,11 @@ export interface MeshLineMaterialParameters extends THREE.ShaderMaterialParamete
   /** 线条透明度(默认值1) */
   uOpacity?: number;
 
-  /** 是否启用虚线(默认值0) */
-  uUseDash?: 0 | 1;
+  /** 线条模式 */
+  uLinePattern?: MeshLinePatternValue;
 
   /** 虚线的样式(默认值[4.0, 4.0]): 先实部占用4.0个单位, 再是虚部占用4.0个单位 */
   uDashArray?: THREE.Vector2;
-
-  /** 是否启用小方格线(默认值0) */
-  uUseBox?: 0 | 1;
 
   /** 虚线的样式(默认值[1.0, 5.0]): 线条的宽度为1.0, 小方格的大小为5.0, 线条与小方格的比例恒定为4:3 */
   uBoxArray?: THREE.Vector2;
@@ -49,9 +49,8 @@ export class MeshLineMaterial extends WithDebugGUI(THREE.RawShaderMaterial) {
       uniforms: {
         uColor: { value: new THREE.Color(0x000000) },
         uOpacity: { value: 1.0 },
-        uUseDash: { value: 0 },
+        uLinePattern: { value: MeshLinePattern.solid },
         uDashArray: { value: new THREE.Vector2(4.0, 4.0) },
-        uUseBox: { value: 0 },
         uBoxArray: { value: new THREE.Vector2(1.0, 5.0) },
         uResolution: { value: new THREE.Vector2(1920.0, 1080.0) },
         uSizeAttenuation: { value: 0 },
@@ -81,12 +80,13 @@ export class MeshLineMaterial extends WithDebugGUI(THREE.RawShaderMaterial) {
     this.uniforms.uOpacity.value = v;
   }
 
-  @DebugGUI.number({ name: "dash", folder: "MeshLine", min: 0, max: 1, step: 1 })
-  get uUseDash() {
-    return this.uniforms.uUseDash.value;
+  @DebugGUI.select({ name: "line pattern", folder: "MeshLine", options: MeshLinePattern })
+  get uLinePattern(): MeshLinePatternValue {
+    return this.uniforms.uLinePattern.value;
   }
-  set uUseDash(v: 0 | 1) {
-    this.uniforms.uUseDash.value = v;
+  set uLinePattern(v: MeshLinePatternValue) {
+    this.uniforms.uLinePattern.value = v;
+    this.updateBoxState();
   }
 
   @DebugGUI.vector2({ name: "dash array", folder: "MeshLine", min: 0, max: 128, step: 0.1 })
@@ -95,15 +95,6 @@ export class MeshLineMaterial extends WithDebugGUI(THREE.RawShaderMaterial) {
   }
   set uDashArray(v: THREE.Vector2) {
     this.uniforms.uDashArray.value.copy(v);
-  }
-
-  @DebugGUI.number({ name: "box", folder: "MeshLine", min: 0, max: 1, step: 1 })
-  get uUseBox() {
-    return this.uniforms.uUseBox.value;
-  }
-  set uUseBox(v: 0 | 1) {
-    this.uniforms.uUseBox.value = v;
-    this.updateBoxState();
   }
 
   @DebugGUI.vector2({ name: "box array", folder: "MeshLine", min: 0, max: 128, step: 0.1 })
@@ -115,7 +106,7 @@ export class MeshLineMaterial extends WithDebugGUI(THREE.RawShaderMaterial) {
     this.updateBoxState();
   }
   private updateBoxState() {
-    if (this.uniforms.uUseBox.value !== 1) return;
+    if (this.uLinePattern !== MeshLinePattern.box) return;
     // 开启绘制小方格功能时, 会强制使用屏幕空间缩放模式
     this.uniforms.uSizeAttenuation.value = 0;
     const uBoxArray = this.uniforms.uBoxArray.value;
@@ -138,6 +129,7 @@ export class MeshLineMaterial extends WithDebugGUI(THREE.RawShaderMaterial) {
   }
   set uSizeAttenuation(v: number) {
     this.uniforms.uSizeAttenuation.value = v;
+    this.updateBoxState();
   }
 
   @DebugGUI.number({ name: "line width", folder: "MeshLine", min: 0, max: 64, step: 0.1 })
@@ -146,6 +138,7 @@ export class MeshLineMaterial extends WithDebugGUI(THREE.RawShaderMaterial) {
   }
   set uLineWidth(v: number) {
     this.uniforms.uLineWidth.value = v;
+    this.updateBoxState();
   }
 
   get uPixelRatio() {
@@ -160,15 +153,13 @@ export class MeshLineMaterial extends WithDebugGUI(THREE.RawShaderMaterial) {
 
     this.uColor.copy(source.uColor);
     this.uOpacity = source.uOpacity;
-    this.uUseDash = source.uUseDash;
+    this.uLinePattern = source.uLinePattern; // number
     this.uDashArray.copy(source.uDashArray);
-    this.uUseBox = source.uUseBox;
     this.uBoxArray.copy(source.uBoxArray);
     this.uResolution.copy(source.uResolution);
     this.uSizeAttenuation = source.uSizeAttenuation;
     this.uLineWidth = source.uLineWidth;
     this.uPixelRatio = source.uPixelRatio;
-
     return this;
   }
 }

@@ -2,7 +2,7 @@ import type { Vec2, Viewer2D } from "@core/index";
 import { PreDefBlockMap } from "@/data";
 import { fromLegacyXZ } from "./coordinates";
 import { DEVICE_LAYER } from "./devices";
-import { bindLabelHighlight, createLabel } from "./mapLabels";
+import { bindLabelHighlight, MAP_FONT } from "./mapLabels";
 
 export function addPredefinedAreas(viewer: Viewer2D): void {
   for (const area of PreDefBlockMap.values()) {
@@ -34,7 +34,11 @@ export function addPredefinedAreas(viewer: Viewer2D): void {
       dash: { length: 1, gap: 1, sizeMode: "world" },
       pickable: false,
     });
-    const label = createLabel(viewer, {
+    const label = viewer.primitives.addText({
+      font: MAP_FONT,
+      color: 0x000000,
+      background: { color: 0xffffff, opacity: 0.8, radius: 0.5 },
+      padding: [0.45, 0.7, 0.45, 0.7],
       layer: DEVICE_LAYER,
       order: 12,
       text: areaName,

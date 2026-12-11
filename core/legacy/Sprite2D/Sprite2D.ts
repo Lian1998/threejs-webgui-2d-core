@@ -44,8 +44,7 @@ export class Sprite2D extends WithDebugGUI(THREE.Mesh) implements Sprite2DParame
   mpp = 1.0;
   offset: [number, number] = [0.0, 0.0];
   rotate = 0.0;
-  multiplyColor: THREE.Color = undefined;
-  blendColor: THREE.Color = undefined;
+  blendColor = new THREE.Color(0xffffff);
   blendMode: Sprite2DBlendModeName | number = "multiply";
   opacity = 1.0;
   shaderVisible = true;
@@ -59,33 +58,29 @@ export class Sprite2D extends WithDebugGUI(THREE.Mesh) implements Sprite2DParame
   private apply(parameters: Partial<Sprite2DParameters>, forceRebuildGeometry = false) {
     const next = this.normalizeParameters(parameters);
     const needRebuildGeometry = forceRebuildGeometry || next.url !== this.url || next.mpp !== this.mpp || next.offset[0] !== this.offset[0] || next.offset[1] !== this.offset[1] || next.rotate !== this.rotate;
-    const needRebuildColor = !this.multiplyColor || !next.multiplyColor.equals(this.multiplyColor);
 
     this.url = next.url;
     this.mpp = next.mpp;
     this.offset = [next.offset[0], next.offset[1]];
     this.rotate = next.rotate;
-    this.multiplyColor = next.multiplyColor;
     this.blendColor = next.blendColor;
     this.blendMode = next.blendMode;
     this.opacity = next.opacity;
     this.shaderVisible = next.shaderVisible;
 
     if (needRebuildGeometry) this.rebuildGeometry();
-    if (needRebuildGeometry || needRebuildColor) this.syncMultiplyColorAttribute();
     this.syncMaterialState();
 
     this.renderOrder = next.renderOrder ?? this.renderOrder ?? -1;
   }
 
-  private normalizeParameters(parameters: Partial<Sprite2DParameters>): Required<Sprite2DParameters> {
+  private normalizeParameters(parameters: Partial<Sprite2DParameters>): Required<Omit<Sprite2DParameters, "multiplyColor">> {
     const url = parameters.url ?? this.url;
     const mpp = parameters.mpp ?? this.mpp;
     const offset = parameters.offset ?? this.offset;
     const rotate = parameters.rotate ?? this.rotate;
     const renderOrder = parameters.renderOrder ?? this.renderOrder;
-    const blendColor = parameters.blendColor ?? parameters.multiplyColor ?? this.blendColor ?? this.multiplyColor ?? new THREE.Color(0xffffff);
-    const multiplyColor = parameters.multiplyColor ?? parameters.blendColor ?? this.multiplyColor ?? this.blendColor ?? blendColor;
+    const blendColor = parameters.blendColor ?? parameters.multiplyColor ?? this.blendColor;
     const blendMode = parameters.blendMode ?? this.blendMode ?? "multiply";
     const opacity = parameters.opacity ?? this.opacity ?? 1.0;
     const shaderVisible = parameters.shaderVisible ?? this.shaderVisible ?? true;
@@ -99,7 +94,6 @@ export class Sprite2D extends WithDebugGUI(THREE.Mesh) implements Sprite2DParame
       mpp,
       offset: [offset?.[0] ?? 0.0, offset?.[1] ?? 0.0],
       rotate: rotate ?? 0.0,
-      multiplyColor,
       blendColor,
       blendMode,
       opacity,
@@ -131,32 +125,9 @@ export class Sprite2D extends WithDebugGUI(THREE.Mesh) implements Sprite2DParame
     this.geometry.setAttribute("aPage", new THREE.Float32BufferAttribute(aPage, 1).setUsage(THREE.StaticDrawUsage));
   }
 
-  private syncMultiplyColorAttribute() {
-    const material = this.material as Sprite2DMaterial;
-    if (!this.geometry) return;
-
-    if (!this.multiplyColor) {
-      this.geometry.deleteAttribute("aMultiplyColor");
-      material.useMultiplyColor = false;
-      return;
-    }
-
-    const count = this.geometry.attributes.position.count;
-    const color = this.multiplyColor;
-    const arr = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-      const o = i * 3;
-      arr[o] = color.r;
-      arr[o + 1] = color.g;
-      arr[o + 2] = color.b;
-    }
-    this.geometry.setAttribute("aMultiplyColor", new THREE.Float32BufferAttribute(arr, 3).setUsage(THREE.StaticDrawUsage));
-    material.useMultiplyColor = true;
-  }
-
   private syncMaterialState() {
     const material = this.material as Sprite2DMaterial;
-    material.uBlendColor = this.blendColor ?? this.multiplyColor ?? new THREE.Color(0xffffff);
+    material.uBlendColor = this.blendColor;
     material.uBlendMode = typeof this.blendMode === "number" ? this.blendMode : Sprite2DBlendMode[this.blendMode];
     material.uOpacity = this.opacity;
     material.uVisible = this.shaderVisible ? 1.0 : 0.0;
@@ -176,6 +147,14 @@ export class Sprite2D extends WithDebugGUI(THREE.Mesh) implements Sprite2DParame
   }
   set debugRotate(v: number) {
     this.set({ rotate: v });
+  }
+
+  @DebugGUI.color({ name: "blendColor", folder: "Sprite2D" })
+  get multiplyColor(): THREE.Color {
+    return this.blendColor;
+  }
+  set multiplyColor(color: THREE.Color) {
+    this.blendColor = color;
   }
 
   @DebugGUI.number({ name: "opacity", folder: "Sprite2D", min: 0, max: 1, step: 0.01 })

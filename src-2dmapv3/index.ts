@@ -5,23 +5,32 @@ import type { StartMap } from "@/onMap";
 
 import { loadBaseMap } from "./baseMap";
 import { toLegacyXZ } from "./coordinates";
-import { addDevices, DEVICE_LAYER, loadDeviceSprites } from "./devices";
+import { addAGVs, addASCs, addSTSs, DEVICE_LAYER, loadDeviceSprites } from "./devices";
 import { MAP_FONT } from "./mapLabels";
 import { addPredefinedAreas } from "./predefinedAreas";
 
 export const startMap: StartMap = (container) => {
-  const viewer = new Viewer2D({ container, scale: Math.max(1, container.clientHeight) / 120 });
+  const viewer = new Viewer2D({ container, scale: Math.max(1, container.clientHeight) / 120, tilt: true });
 
   viewer.layers.add({ id: DEVICE_LAYER, order: 10 });
   viewer.resources.fonts.register({ id: MAP_FONT, family: "Noto Sans SC", url: "/fonts/NotoSansSC-demo.woff2" });
 
-  // 预定义区域只依赖 REST. 设备还依赖 Socket.IO 和图集, 分开提交避免互相阻塞.
   void loadBaseMap(viewer).catch((error) => console.error("[BaseMap]", error));
 
-  void Promise.all([initRestfulData(), initWebSocketData(), loadDeviceSprites(viewer)])
+  // 预定义区域只等待 REST. 设备还依赖 Socket.IO 和图集.
+  const restReady = initRestfulData();
+  void restReady
     .then(() => {
-      addPredefinedAreas(viewer);
-      addDevices(viewer);
+      if (!viewer.disposed) addPredefinedAreas(viewer);
+    })
+    .catch((error) => console.error("[PreDefBlock]", error));
+
+  void Promise.all([restReady, initWebSocketData(), loadDeviceSprites(viewer)])
+    .then(() => {
+      if (viewer.disposed) return;
+      addAGVs(viewer);
+      addSTSs(viewer);
+      addASCs(viewer);
     })
     .catch((error) => console.error("[Map devices]", error));
 

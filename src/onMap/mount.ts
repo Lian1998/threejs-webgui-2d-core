@@ -4,17 +4,16 @@ import dayjs from "dayjs";
 import "dayjs/locale/zh-cn";
 import { createApp } from "vue";
 
-import { ColorPaletteManager } from "@/themes/ColorPaletteManager";
+import { colorPalette } from "@/themes/ColorPaletteManager";
 import App from "./index.vue";
 import type { StartMap } from "./index";
 
 export function mountMapApp(startMap: StartMap) {
   dayjs.locale("zh-cn");
-  const palette = ColorPaletteManager.instance;
-  palette.init();
+  colorPalette.init();
 
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.code === "KeyP") palette.downloadItemsTemplate();
+    if (event.code === "KeyP") colorPalette.downloadItemsTemplate();
   };
   window.addEventListener("keydown", onKeyDown);
 

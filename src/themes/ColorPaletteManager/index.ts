@@ -1,2 +1,1 @@
-export { ColorPaletteManager } from "./ColorPaletteManager";
-export { getColorRuntime } from "./Runtime";
+export { colorPalette } from "./ColorPaletteManager";

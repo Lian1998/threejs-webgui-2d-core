@@ -65,10 +65,10 @@ export class MeshPolygonMaterial extends WithDebugGUI(THREE.RawShaderMaterial) {
 
   @DebugGUI.number({ name: "shadow", folder: "MeshPolygon", min: 0, max: 1, step: 1 })
   get uUseShadow() {
-    return this.uniforms.uUseShadow.value;
+    return this.uniforms.uUseShadow.value ? 1 : 0;
   }
   set uUseShadow(v: 0 | 1) {
-    this.uniforms.uUseShadow.value = v;
+    this.uniforms.uUseShadow.value = v === 1;
   }
 
   @DebugGUI.vector2({ name: "shadow array", folder: "MeshPolygon", min: 0, max: 128, step: 0.1 })
