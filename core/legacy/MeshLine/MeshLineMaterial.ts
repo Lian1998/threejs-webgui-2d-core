@@ -49,7 +49,7 @@ export class MeshLineMaterial extends WithDebugGUI(THREE.RawShaderMaterial) {
       uniforms: {
         uColor: { value: new THREE.Color(0x000000) },
         uOpacity: { value: 1.0 },
-        uLinePattern: { value: MeshLinePattern.solid },
+        uLinePattern: { value: MeshLinePattern.solid }, // 当在shader中是互斥的绘制逻辑时, 往往在uniform中使用枚举更加合理
         uDashArray: { value: new THREE.Vector2(4.0, 4.0) },
         uBoxArray: { value: new THREE.Vector2(1.0, 5.0) },
         uResolution: { value: new THREE.Vector2(1920.0, 1080.0) },

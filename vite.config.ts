@@ -1,59 +1,82 @@
-import { defineConfig } from "vite";
+import { type UserConfig, defineConfig } from "vite";
+import { resolve as _resolve } from "node:path";
+import { merge } from "lodash-es";
+
 import vue from "@vitejs/plugin-vue";
 import vueJsx from "@vitejs/plugin-vue-jsx";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import viteMockPlugin from "./plugins/vite-mock-plugin";
 
-const projectRoot = path.dirname(fileURLToPath(import.meta.url));
-const resolveProject = (relativePath: string) => path.resolve(projectRoot, relativePath);
-const pagesRoot = resolveProject("multi-pages");
+/**
+ * https://v6.vite.dev/guide/
+ * 开发者期望通过仓库复制的情况完成WebGUI开发, 如果实在需要单模块包才使用打包程序打出核心包(丧失调试能力)
+ */
+export default defineConfig(({ command, mode }) => {
+  const pathResolve = (...paths: string[]) => _resolve(__dirname, ...paths);
 
-export default defineConfig(({ command, mode }) => ({
-  root: pagesRoot,
-  envDir: resolveProject(".env"),
-  publicDir: resolveProject("public"),
-  clearScreen: true,
-  // 自定义 mode 不改变 import.meta.env.DEV, 显式 debug 构建使用同一编译期开关.
-  define: { __WEBGUI_DEBUG__: JSON.stringify(command === "serve" || mode === "debug" || mode === "debug-units") },
-  assetsInclude: [/\.(vs|fs|vert|frag|glsl|shader)$/i],
-  resolve: {
-    alias: [
-      { find: "@", replacement: resolveProject("src") },
-      { find: "@2dmapv3", replacement: resolveProject("src-2dmapv3") },
-      { find: "@assets", replacement: resolveProject("assets") },
-      { find: "@core", replacement: resolveProject("core") },
-      { find: "@libs", replacement: resolveProject("libs") },
-      { find: /^three\/addons\//, replacement: resolveProject("libs/three.js-r170/examples/jsm") + "/" },
-      { find: /^three\/examples\/jsm\//, replacement: resolveProject("libs/three.js-r170/examples/jsm") + "/" },
-      { find: /^three\/src\//, replacement: resolveProject("libs/three.js-r170/src") + "/" },
-      { find: /^three$/, replacement: resolveProject("libs/three.js-r170/src/Three.js") },
-      { find: /^earcut$/, replacement: resolveProject("libs/earcut-3.0.2/src/earcut.js") },
-      { find: /^tiny-sdf$/, replacement: resolveProject("libs/tiny-sdf-2.0.7/index.js") },
-    ],
-  },
-  optimizeDeps: { include: ["three"] },
-  plugins: [vue(), vueJsx(), viteMockPlugin({ entries: resolveProject("mock") })],
-  server: {
-    port: 8056,
-    host: true,
-    strictPort: true,
-    watch: { ignored: ["!**/libs/**"] },
-  },
-  build: {
-    target: "esnext",
-    minify: "esbuild",
-    sourcemap: true,
-    chunkSizeWarningLimit: 1024,
-    assetsDir: "assets",
-    assetsInlineLimit: 10240,
-    outDir: "dist",
-    emptyOutDir: true,
-    rollupOptions: {
-      input: {
-        index: resolveProject("multi-pages/index.html"),
-        map2dV3: resolveProject("multi-pages/2dmapv3.html"),
+  const config = {
+    root: pathResolve("multi-pages"),
+    publicDir: pathResolve("public"),
+    envDir: pathResolve(".env"),
+    clearScreen: true,
+    assetsInclude: [/\.(vs|fs|vert|frag|glsl|shader)$/i],
+    resolve: {
+      alias: [
+        { find: "@", replacement: pathResolve("src") },
+        { find: "@2dmapv3", replacement: pathResolve("src-2dmapv3") },
+        { find: "@assets", replacement: pathResolve("assets") },
+        { find: "@core", replacement: pathResolve("core") },
+        { find: "@libs", replacement: pathResolve("libs") },
+        { find: /^three\/addons\//, replacement: pathResolve("libs/three.js-r170/examples/jsm") + "/" },
+        { find: /^three\/examples\/jsm\//, replacement: pathResolve("libs/three.js-r170/examples/jsm") + "/" },
+        { find: /^three\/src\//, replacement: pathResolve("libs/three.js-r170/src") + "/" },
+        { find: /^three$/, replacement: pathResolve("libs/three.js-r170/src/Three.js") },
+        { find: /^earcut$/, replacement: pathResolve("libs/earcut-3.0.2/src/earcut.js") },
+        { find: /^tiny-sdf$/, replacement: pathResolve("libs/tiny-sdf-2.0.7/index.js") },
+      ],
+    },
+    build: {
+      emptyOutDir: true,
+      sourcemap: true,
+      chunkSizeWarningLimit: 1024,
+      assetsDir: "assets",
+      assetsInlineLimit: 10240,
+    },
+  };
+
+  if (mode === "core") {
+    return merge({}, config, {
+      build: {
+        target: "modules", // ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14']
+        outDir: "dist-core",
+        copyPublicDir: false,
+        lib: {
+          entry: [pathResolve(__dirname, "core/index.ts")], // 入口文件路径
+          name: "core",
+          formats: ["es", "umd"],
+          fileName: (format: string) => `core.${format}.js`,
+        },
+      },
+    }) as UserConfig;
+  }
+
+  return merge({}, config, {
+    /** https://v6.vite.dev/config/shared-options.html#define */
+    define: { __WEBGUI_DEBUG__: "true" },
+    plugins: [vue(), vueJsx(), viteMockPlugin({ entries: pathResolve("mock") })],
+    server: {
+      port: 8056,
+      host: true,
+      strictPort: true,
+    },
+    build: {
+      target: "esnext",
+      outDir: "dist",
+      rollupOptions: {
+        input: {
+          v2: pathResolve("multi-pages/index.html"),
+          v3: pathResolve("multi-pages/2dmapv3.html"),
+        },
       },
     },
-  },
-}));
+  }) as UserConfig;
+});

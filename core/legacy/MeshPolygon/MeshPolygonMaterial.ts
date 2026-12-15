@@ -35,7 +35,7 @@ export class MeshPolygonMaterial extends WithDebugGUI(THREE.RawShaderMaterial) {
       uniforms: {
         uColor: { value: new THREE.Color(0x000000) },
         uOpacity: { value: 1.0 },
-        uUseShadow: { value: 0 },
+        uUseShadow: { value: 0 }, // 如果这里后续出现第三种绘制面片填充的方式, 那么这里和线条一样改成枚举
         uShadowArray: { value: new THREE.Vector2(1.0, 3.0) },
         uResolution: { value: new THREE.Vector2(1920.0, 1080.0) },
         uPixelRatio: { value: 1.0 },

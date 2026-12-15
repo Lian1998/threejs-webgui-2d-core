@@ -10,7 +10,7 @@ import { MAP_FONT } from "./mapLabels";
 import { addPredefinedAreas } from "./predefinedAreas";
 
 export const startMap: StartMap = (container) => {
-  const viewer = new Viewer2D({ container, scale: Math.max(1, container.clientHeight) / 120, tilt: true });
+  const viewer = new Viewer2D({ container, scale: Math.max(1, container.clientHeight) / 120 });
 
   viewer.layers.add({ id: DEVICE_LAYER, order: 10 });
   viewer.resources.fonts.register({ id: MAP_FONT, family: "Noto Sans SC", url: "/fonts/NotoSansSC-demo.woff2" });
