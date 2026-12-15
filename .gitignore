@@ -49,3 +49,5 @@ output/.scripts/v1ticks/**/ticks_*.json
 
 # Packages锁
 pnpm-lock.yaml
+
+prompts
