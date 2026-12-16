@@ -258,4 +258,6 @@ export class MeshLineGeometry extends THREE.BufferGeometry {
 
     this.setMultiLine(_coordinates);
   }
+
+  // ... 这里可以自定义拓展数据的加载方式
 }

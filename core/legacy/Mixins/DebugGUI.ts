@@ -42,8 +42,6 @@ export interface DebugGUIRegistration {
  */
 const DEBUG_GUI_METADATA = Symbol.for("webgui.debugGui.metadata");
 
-const isDevMode = () => Boolean(import.meta.env?.DEV);
-
 /** 只读取/创建当前类自己的元数据数组, 不直接混入父类, 继承合并由 getDebugGUIMetadata 统一处理 */
 const getOwnMeta = (ctor: Function): DebugGUIControlMeta[] => {
   if (!Object.prototype.hasOwnProperty.call(ctor, DEBUG_GUI_METADATA)) {
@@ -81,7 +79,6 @@ export const getDebugGUIMetadata = (instanceOrCtor: object | Function): DebugGUI
 /** 生成属性/方法装饰器(装饰器本身只登记元数据, 不创建 lil-gui 控件) */
 const createDecorator = (kind: DebugGUIControlKind, options: DebugGUIControlOptions = {}): PropertyDecorator & MethodDecorator => {
   return (target: object, propertyKey: string | symbol) => {
-    if (!isDevMode()) return;
     const ctor = target.constructor;
     const meta = getOwnMeta(ctor);
     const property = String(propertyKey);
@@ -125,7 +122,6 @@ export class DebugGUIRegistry {
   private static readonly listeners = new Set<(instance: object) => void>();
 
   static register(instance: object, registration: DebugGUIRegistration): void {
-    if (!isDevMode()) return;
     if (registration.fields.length === 0) {
       this.unregister(instance);
       return;
@@ -179,7 +175,6 @@ export class DebugGUIManager {
   private mountVersion = 0;
 
   async mount(options: DebugGUIMountOptions = {}): Promise<this> {
-    if (!isDevMode()) return this;
     if (this.gui) return this;
 
     // 动态导入让 lil-gui 只在开发期需要时加载, 避免主包固定携带调试 UI
