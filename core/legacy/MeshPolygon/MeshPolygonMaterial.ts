@@ -3,23 +3,26 @@ import vertexShader from "./shaders/mesh-polygon.vs?raw";
 import fragmentShader from "./shaders/mesh-polygon.fs?raw";
 import { DebugGUI, WithDebugGUI } from "../Mixins/";
 
+export const MeshPolygonFillPattern = { solid: 0, hatch: 1 } as const;
+type MeshPolygonFillPatternValue = (typeof MeshPolygonFillPattern)[keyof typeof MeshPolygonFillPattern];
+
 export interface MeshPolygonMaterialParameters extends THREE.ShaderMaterialParameters {
-  /** 线条颜色 */
+  /** 填充颜色. */
   uColor: THREE.Color;
 
-  /** 线条透明度(默认值1) */
+  /** 填充透明度, 范围为 0 到 1, 默认 1. */
   uOpacity?: number;
 
-  /** 是否启用阴影斜线(默认值0) */
-  uUseShadow?: 0 | 1;
+  /** 填充样式, 默认为纯色. hatch 为 45 度斜线填充. */
+  uFillPattern?: MeshPolygonFillPatternValue;
 
-  /** 阴影斜线的样式(默认值[1.0, 3.0]): 先是实部占用1.0个单位, 再是虚部占用3.0个单位 */
-  uShadowArray?: THREE.Vector2;
+  /** 相邻斜线中心的垂直距离, 单位为 CSS 像素, 默认 6, 最小 3. */
+  uHatchSpacing?: number;
 
-  /** 当前材质绘制时的画布大小 */
+  /** 当前视口的绘图缓冲区尺寸, 单位为设备像素. */
   uResolution: THREE.Vector2;
 
-  /** 当前材质绘制时的pixelRatio(默认值1) */
+  /** 渲染器的像素比(设备像素 / CSS 像素), 默认 1. */
   uPixelRatio?: number;
 }
 
@@ -35,8 +38,8 @@ export class MeshPolygonMaterial extends WithDebugGUI(THREE.RawShaderMaterial) {
       uniforms: {
         uColor: { value: new THREE.Color(0x000000) },
         uOpacity: { value: 1.0 },
-        uUseShadow: { value: 0 }, // 如果这里后续出现第三种绘制面片填充的方式, 那么这里和线条一样改成枚举
-        uShadowArray: { value: new THREE.Vector2(1.0, 3.0) },
+        uFillPattern: { value: MeshPolygonFillPattern.solid },
+        uHatchSpacing: { value: 6.0 },
         uResolution: { value: new THREE.Vector2(1920.0, 1080.0) },
         uPixelRatio: { value: 1.0 },
       },
@@ -63,20 +66,20 @@ export class MeshPolygonMaterial extends WithDebugGUI(THREE.RawShaderMaterial) {
     this.uniforms.uOpacity.value = v;
   }
 
-  @DebugGUI.number({ name: "shadow", folder: "MeshPolygon", min: 0, max: 1, step: 1 })
-  get uUseShadow() {
-    return this.uniforms.uUseShadow.value ? 1 : 0;
+  @DebugGUI.select({ name: "fill pattern", folder: "MeshPolygon", options: MeshPolygonFillPattern })
+  get uFillPattern(): MeshPolygonFillPatternValue {
+    return this.uniforms.uFillPattern.value;
   }
-  set uUseShadow(v: 0 | 1) {
-    this.uniforms.uUseShadow.value = v === 1;
+  set uFillPattern(v: MeshPolygonFillPatternValue) {
+    this.uniforms.uFillPattern.value = v;
   }
 
-  @DebugGUI.vector2({ name: "shadow array", folder: "MeshPolygon", min: 0, max: 128, step: 0.1 })
-  get uShadowArray() {
-    return this.uniforms.uShadowArray.value;
+  @DebugGUI.number({ name: "hatch spacing", folder: "MeshPolygon", min: 3, max: 64, step: 0.5 })
+  get uHatchSpacing(): number {
+    return this.uniforms.uHatchSpacing.value;
   }
-  set uShadowArray(v: THREE.Vector2) {
-    this.uniforms.uShadowArray.value.copy(v);
+  set uHatchSpacing(v: number) {
+    this.uniforms.uHatchSpacing.value = v;
   }
 
   get uResolution() {
@@ -91,18 +94,5 @@ export class MeshPolygonMaterial extends WithDebugGUI(THREE.RawShaderMaterial) {
   }
   set uPixelRatio(v: number) {
     this.uniforms.uPixelRatio.value = v;
-  }
-
-  override copy(source: MeshPolygonMaterial): this {
-    super.copy(source);
-
-    this.uColor.copy(source.uColor);
-    this.uOpacity = source.uOpacity;
-    this.uUseShadow = source.uUseShadow;
-    this.uShadowArray = source.uShadowArray;
-    this.uResolution.copy(source.uResolution);
-    this.uPixelRatio = source.uPixelRatio;
-
-    return this;
   }
 }
