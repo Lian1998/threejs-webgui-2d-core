@@ -47,7 +47,7 @@ import { onMounted } from "vue";
 import { useAttrs } from "vue";
 import { reactive } from "vue";
 import { nextTick } from "vue";
-import { ResizerWindowController } from "./_DynamicForm_ResizerWindowController";
+import { ResizerWindowController } from "./_DynamicFormTotalControl";
 import type { TableColumnType } from "ant-design-vue";
 import type { TableProps } from "ant-design-vue";
 import { DOMElements } from "@2dmapv2/onMap/index";
@@ -81,13 +81,15 @@ const tableScroll = reactive<TableProps["scroll"]>({ y: tableHeight ? (tableHeig
 
 onMounted(() => {
   nextTick(() => {
-    const controller = new ResizerWindowController({ containerEl: dynamicFormContainer.value, resizerEl: dynamicFormResizer.value, tableEl: dynamicFormTable.value }, tableScroll);
+    const controller = new ResizerWindowController(
+      { containerEl: dynamicFormContainer.value, resizerEl: dynamicFormResizer.value, tableEl: dynamicFormTable.value },
+      tableScroll,
+    );
   });
 });
 </script>
 
 <style lang="scss">
-// General Style
 .dynamic-form {
   display: flex;
   flex-direction: column;
@@ -100,9 +102,7 @@ onMounted(() => {
   }
 
   .ant-table-wrapper.dynamic-form-table {
-    padding-left: 15px;
-    padding-right: 15px;
-    padding-bottom: 15px;
+    padding: 0 15px;
 
     .ant-table {
       .ant-table-container {
@@ -151,11 +151,6 @@ onMounted(() => {
         }
       }
     }
-
-    .ant-pagination {
-      margin-top: 12px;
-      margin-bottom: 0px;
-    }
   }
 
   .resizer {
@@ -168,7 +163,6 @@ onMounted(() => {
   }
 }
 
-// Small Table
 .dynamic-form.small {
   .ant-table.ant-table-small {
     font-size: 12px;
@@ -188,16 +182,6 @@ onMounted(() => {
   }
   .dynamic-form-header {
     padding: 10px 10px;
-  }
-}
-
-.column-setting-tree {
-  .ant-tree-list {
-    .ant-tree-treenode {
-      .ant-tree-switcher {
-        display: none;
-      }
-    }
   }
 }
 </style>

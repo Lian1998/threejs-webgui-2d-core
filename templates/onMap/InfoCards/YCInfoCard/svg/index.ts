@@ -1,8 +1,6 @@
 import { SVG } from "@svgdotjs/svg.js";
-import { YCMap } from "@2dmapv2/data/index";
-import { BlockMap } from "@2dmapv2/data/index";
-
-import { socketioSubModule_infocard_yc as socketioHelper } from "@2dmapv2/data/initWebSocketData";
+import { BMSMap } from "@2dmapv2/data";
+import { YardMap } from "@2dmapv2/data";
 
 // 需要加载的图片资源
 const imageResources = [
@@ -32,89 +30,106 @@ const imageResources = [
   // },
 ];
 
-export const initializeSvgPack = async (domElement: HTMLElement, svgRawContent: string) => {
+export const initializeCraneSVGPack = async (domElement: HTMLElement, svgRawContent: string) => {
   return new Promise((resolve, reject) => {
     const draw = SVG().addTo(domElement);
     draw.svg(svgRawContent);
 
+    let _information: Record<string, any> = {
+      company: "ZPMC", // TEMIC
+      isElecRight: true,
+    };
+
     const onImagesLoaded = () => {
       // 岸桥轨道车
       const mt = draw.find("#MtPosMovement")[0];
-      const mtRopes = draw.find("#MtRope")[0];
+
+      // mt
+      const mtRopes = draw.find("#MhRope")[0];
       const mtTrolley = draw.find("#MhPosMovement")[0];
-      const mtContainer = draw.find("#MtSprLock")[0];
+      const mtContainer = draw.find("#MainSprLock")[0];
+      const trolleyLeg = draw.find("#trolley_leg")[0];
+      const trolleyLegReverse = draw.find("#trolley_leg-reverse")[0];
 
-      const ladder = draw.find("#ladder")[0];
-      const ladderReverse = draw.find("#ladder-reverse")[0];
+      const pp = (1165 - 258) / 37.0; // 比例尺(svg单位/m)
 
-      let pp = 672.9 / 37; // 34, 37, 39, 21 比例尺(svg单位/m)
-      let blockDefs = undefined;
-
-      /** 主小车集装箱横坐标设置 */
-      const setMTPositionX = (dtoX: number) => {
-        const start = -125;
-        const newMatrixV = start + dtoX * pp; // 后端传输的移动距离(相对于框架)*比例尺
-        const newMatrixString = `matrix(1,0,0,1,${newMatrixV},0)`;
-        mt.attr("transform", newMatrixString);
+      /** 主小车横坐标设置 */
+      const setMtPositionX = (movement: number) => {
+        const { company, isElecRight, yardItem } = _information;
+        const base = 1165; // 右腿
+        let axisX = base;
+        if (company === "TEMIC") {
+          axisX = base - (movement + 4) * pp - 30; // 30是svg错位偏移量
+        }
+        //
+        else if (company === "ZPMC" && !isElecRight) {
+          axisX = base + (movement - 40.85) * pp - 30;
+        }
+        //
+        else if (company === "ZPMC" && isElecRight) {
+          axisX = base - (movement + 4) * pp - 30;
+        }
+        mt.x(axisX);
       };
 
-      /** 主小车集装箱纵坐标设置 */
-      const defaultY2 = mtRopes.children()[0].attr("y2");
-      const setMTPositionY = (dtgY: number) => {
-        // const newMatrixV = 0; // 后端传输的高度*比例尺
-        const newMatrixV = 250 - dtgY * pp; // 后端传输的高度*比例尺
-        const newMatrixString = `matrix(1,0,0,1,0,${newMatrixV})`;
-        mtTrolley.attr("transform", newMatrixString);
+      const groundBaseY = 865; // 地面Y坐标
+      const trolleyHeight = 90;
 
+      /** 主小车纵坐标设置 */
+      const setMtPositionY = (movement: number) => {
+        const { company, isElecRight, yardItem } = _information;
+
+        let axisY = groundBaseY;
+        if (company === "TEMIC") {
+          axisY = groundBaseY - (22.5 - movement) * pp; // 横梁往下
+          mtTrolley.y(axisY);
+          mtContainer.y(axisY + trolleyHeight);
+        }
+        //
+        else if (company === "ZPMC") {
+          axisY = groundBaseY - trolleyHeight - movement * pp; // 地面往上
+          mtTrolley.y(axisY);
+          mtContainer.y(axisY + trolleyHeight);
+        }
         const ropes = mtRopes.children();
         for (let i = 0; i < ropes.length; i++) {
-          const ropeEl = ropes[i];
-          ropeEl.attr("y2", defaultY2 + newMatrixV);
+          const rope = ropes[i];
+          const height = axisY + trolleyHeight - 250;
+          rope.height(height > 0 ? height : 0);
         }
       };
 
       /** 主小车集装箱显示设置 */
-      const setMTContainerVisiablity = (visiable: boolean) => {
+      const setMtContainerVisiablity = (visiable: boolean) => {
         if (visiable) mtContainer.show();
         else mtContainer.hide();
       };
 
       /** 复位 */
-      const resetStatus = (id: string) => {
-        const ycItem = YCMap.get(id);
-        const blockItem = BlockMap.get(ycItem.information.BLOCK_NAME);
-        blockDefs = blockItem.defs;
-        // console.warn("blockDefs", blockDefs);
-        pp = 439 / blockDefs.railPitch;
+      const resetStatus = (id?: string) => {
+        setMtPositionX(0.0);
+        setMtPositionY(0.0);
+        setMtContainerVisiablity(false);
+        trolleyLeg.show();
+        trolleyLegReverse.hide();
 
-        setMTPositionX(0);
-        setMTPositionY(0);
-        setMTContainerVisiablity(false);
+        const ycItem = BMSMap.get(id as `YC${string}`);
+        _information = ycItem.information;
+        const { company, isElecRight, yardItem } = _information;
+        console.warn("YC SVG", id, _information);
 
-        ladder.hide();
-        ladderReverse.hide();
-        if (blockDefs.landIncreCol) ladderReverse.show();
-        else ladder.show();
-
-        socketioHelper.registerListener<{ value: 22000; code: "DC01" }>(`DF.YC.${id}.ASCTrolleyCurPos`, (itemValue) => {
-          setMTPositionX(itemValue.value / 1000.0);
-        });
-        socketioHelper.registerListener<{ value: 8000; code: "R629" }>(`DF.YC.${id}.ASCHoistCurPos`, (itemValue) => {
-          setMTPositionY(itemValue.value / 1000.0);
-        });
-        socketioHelper.registerListener<{ value: 1 | 2; code: "R601" }>(`DF.YC.${id}.ASCSpreaderTwistStatus`, (itemValue) => {
-          setMTContainerVisiablity(false);
-          if (itemValue.value === 1) {
-            setMTContainerVisiablity(true);
-          }
-        });
+        // 电气房楼梯(集卡车道在右侧)
+        if (!isElecRight) {
+          trolleyLeg.hide();
+          trolleyLegReverse.show();
+        }
       };
 
       resolve({
         draw,
-        setMTPositionX,
-        setMTPositionY,
-        setMTContainerVisiablity,
+        setMtPositionX,
+        setMtPositionY,
+        setMtContainerVisiablity,
         resetStatus,
       });
     };

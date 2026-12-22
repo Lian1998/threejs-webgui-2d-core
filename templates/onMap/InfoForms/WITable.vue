@@ -1,11 +1,16 @@
 <template>
-  <DynamicForm class="wi-table" :tableHead="DATAHEAD" v-model:tableData="DATALIST" :loading="loading">
-    <template v-slot:tableHeader>
+  <DynamicForm
+    class="wi-table"
+    :tableLoading="tableLoading"
+    :tableOnExpand="tableOnExpand"
+    :tableHead="DATAHEAD"
+    v-model:tableData="DATALIST">
+    <template v-slot:tableHeader="{ size }">
       <div class="search-box">
         <SvgIcon size="16" name="status-tables-filter" />
-        <div class="label">任务查找</div>
-        <a-input-search placeholder="请输入" style="width: 200px" @search="onSearch" />
-        <a-button class="refresh" type="primary" @click="onRefresh">刷新</a-button>
+        <div class="label">查找</div>
+        <a-input-search :size="size" placeholder="请输入 WI_REF 或 箱号" style="width: 200px" @search="onSearch" />
+        <a-button :size="size" class="refresh" type="primary" @click="onRefresh">刷新</a-button>
       </div>
     </template>
 
@@ -17,31 +22,53 @@
       </template>
     </template>
 
+    <template v-slot:bodyCell="{ text, record, index, column }">
+      <template v-if="column.dataIndex === 'containerWiRef'">
+        <div class="copybtn-container">
+          <SvgIcon name="mapui-copy" class="copybtn" @click="copy(text)" />
+          {{ text }}
+        </div>
+      </template>
+
+      <template v-if="column.dataIndex === 'containerId'">
+        <div class="copybtn-container">
+          <SvgIcon name="mapui-copy" class="copybtn" @click="copy(text)" />
+          {{ text }}
+        </div>
+      </template>
+    </template>
+
     <template v-slot:expandedRowRender="{ record }">
-      <div class="task-information" v-if="record.ahtOrderDOS.length">
+      <div class="task-information" v-show="show(record, 'ahtOrderDOS')">
         <div class="title">IGV任务详情</div>
         <div class="info" v-for="(item, index) in record.ahtOrderDOS" :key="index">
           <div class="object-pv" v-for="(property, propertyIndex) in Object.keys(item)" :key="propertyIndex">
-            <div class="property">{{ namemap[property] }}:</div>
-            <div class="property-value">{{ item[property] }}</div>
+            <div class="object-pvc" v-if="!property.startsWith('containerWiRef')">
+              <div class="property">{{ PARAMNAME_MAPPING[property] ? PARAMNAME_MAPPING[property] : property }}:</div>
+              <div class="property-value">{{ item[property] }}</div>
+            </div>
           </div>
         </div>
       </div>
-      <div class="task-information" v-if="record.ascOrderDOS.length">
+      <div class="task-information" v-show="show(record, 'ascTransportOrderDOS')">
         <div class="title">轨道吊任务详情</div>
-        <div class="info" v-for="(item, index) in record.ascOrderDOS" :key="index">
+        <div class="info" v-for="(item, index) in record.ascTransportOrderDOS" :key="index">
           <div class="object-pv" v-for="(property, propertyIndex) in Object.keys(item)" :key="propertyIndex">
-            <div class="property">{{ namemap[property] }}:</div>
-            <div class="property-value">{{ item[property] }}</div>
+            <div class="object-pvc" v-if="!property.startsWith('containerWiRef')">
+              <div class="property">{{ PARAMNAME_MAPPING[property] ? PARAMNAME_MAPPING[property] : property }}:</div>
+              <div class="property-value">{{ item[property] }}</div>
+            </div>
           </div>
         </div>
       </div>
-      <div class="task-information" v-if="record.qcCommandDOS.length">
+      <div class="task-information" v-show="show(record, 'qcCommandDOS')">
         <div class="title">QC任务详情</div>
         <div class="info" v-for="(item, index) in record.qcCommandDOS" :key="index">
           <div class="object-pv" v-for="(property, propertyIndex) in Object.keys(item)" :key="propertyIndex">
-            <div class="property">{{ namemap[property] }}:</div>
-            <div class="property-value">{{ item[property] }}</div>
+            <div class="object-pvc" v-if="!property.startsWith('containerWiRef')">
+              <div class="property">{{ PARAMNAME_MAPPING[property] ? PARAMNAME_MAPPING[property] : property }}:</div>
+              <div class="property-value">{{ item[property] }}</div>
+            </div>
           </div>
         </div>
       </div>
@@ -51,21 +78,95 @@
 
 <script setup lang="ts">
 import DynamicForm from "./_DynamicForm.vue";
-import { message } from "ant-design-vue";
 import { TableColumnsType } from "ant-design-vue";
 import { Ref, ref } from "vue";
+import { computed } from "vue";
 import { axiosInstance } from "@2dmapv2/data/initRestfulData";
-import SvgIcon from "@/components/Icon/src/SvgIcon.vue";
+import { SvgIcon } from "@/components/Icon";
+import { copy } from "@2dmapv2/onMap/InfoCards/_BaseInfoTable/index";
 
-const loading = ref<boolean>(false);
+const tableLoading = ref<boolean>(false);
+const show = computed(() => (record, dataType) => {
+  if (Array.isArray(record[dataType]) && record[dataType].length) return true;
+  return false;
+});
 
-const namemap = {
+type RECORD_LIST = {
+  ahtOrderDOS: null;
+  ascOrderDOS: null;
+  ascTransportOrderDOS: null;
+  containerId: string; // "cid274742134";
+  containerSize: string; // "20";
+  containerWiRef: string; // "waref1726274742134";
+  created: string; // "2024-09-14 08:45:42";
+  destSlot: string; // "VESSEL.MYTEST/005/2021.41.05.94";
+  key: number; // 74;
+  moveKind: string; // "LOAD";
+  moveStage: string; // "ACTIVE";
+  originSlot: string; // "YARD.B06.045.B.4";
+  qcCommandDOS: null;
+  updated: string; // "2024-09-14 08:45:42";
+};
+
+type RECORD = Partial<
+  {
+    ahtOrderDOS: {
+      cheId: string; // "V024";
+      containerId1: string; // "cid770150019";
+      containerId2: string | null; // null;
+      destDoor1: string; // "HIGHBOLLARD";
+      destDoor2: string | null;
+      orderId: string; // "799812061004562432";
+      orderType: string; // "DELIVER";
+      plannedDestination: string; // "QCTP.QC081.C";
+      status: string; // "COMPLETE";
+    }[];
+    ascTransportOrderDOS: {
+      cheId: string; // "YC031";
+      toGkey: null;
+      cqGkey: null;
+      toStatus: "COMPLETE";
+      containerId: "cid888478542";
+      containerLengthCm: null;
+      containerHeightCm: null;
+      containerDoorDirection: null;
+      origBlock: "B03";
+      origBayType: null;
+      origBay: "029";
+      origLane: null;
+      origTier: null;
+      destBlock: "B03";
+      destBayType: null;
+      destBay: "028";
+      destLane: null;
+      destTier: null;
+      created: number; // 1721889606068;
+      updated: number; // 1721889682062;
+    }[];
+    qcCommandDOS: {
+      cheId: string; // "QC081";
+      commandId: string; // "2405061543590281000";
+      status: string; // "COMPLETE";
+      containerOrigLocation: string; // "AHT.V024.C";
+      containerCurrLocation: string; // "VESSEL.MYTEST/005/2021.044.04";
+      ahtId: string; // "V024";
+      timeMtPickup: string; // "2024-05-06 15:44:13";
+      timeMtDropoff: string; // "2024-05-06 15:43:57";
+      timePtPickup: string; // "2024-05-06 15:43:57";
+      timePtDropoff: string; // "2024-05-06 15:44:05";
+    }[];
+  } & RECORD_LIST
+>;
+
+const PARAMNAME_MAPPING = {
   cheId: "设备名称",
   ahtId: "设备名称",
   orderId: "任务编号",
   orderType: "任务类型",
   status: "任务状态",
+  toStatus: "任务状态",
   plannedDestination: "目标位置",
+  containerId: "箱号",
   containerId1: "箱号1",
   destDoor1: "箱门朝向1",
   containerId2: "箱号2",
@@ -79,47 +180,24 @@ const namemap = {
   timePtDropoff: "平台小车放箱时间",
   origin: "起始位置",
   created: "计划开始时间",
+  updated: "更新时间",
   plannedcompletionTime: "计划结束时间",
+  origBlock: "初始堆",
+  origBay: "初始贝",
+  destBlock: "目的堆",
+  origBayType: "初始贝类型",
+  origLane: "初始列",
+  origTier: "初始层",
+  destBay: "目的贝",
+  destBayType: "目的贝类型",
+  destLane: "目的列",
+  destTier: "目的层",
+  containerLengthCm: "集装箱长度(cm)",
+  containerHeightCm: "集装箱高度(cm)",
+  containerDoorDirection: "集装箱门朝向",
 };
 
-const DATALIST = ref<
-  {
-    key: number;
-    ahtOrderDOS: {
-      cheId: string; // "V024";
-      containerId1: string; // "cid770150019";
-      containerId2: string | null; // null;
-      destDoor1: string; // "HIGHBOLLARD";
-      destDoor2: string | null;
-      orderId: string; // "799812061004562432";
-      orderType: string; // "DELIVER";
-      plannedDestination: string; // "QCTP.QC081.C";
-      status: string; // "COMPLETE";
-    }[];
-    ascOrderDOS: any[];
-    qcCommandDOS: {
-      cheId: string; // "QC081";
-      commandId: string; // "2405061543590281000";
-      status: string; // "COMPLETE";
-      containerOrigLocation: string; // "AHT.V024.C";
-      containerCurrLocation: string; // "VESSEL.MYTEST/005/2021.044.04";
-      ahtId: string; // "V024";
-      timeMtPickup: string; // "2024-05-06 15:44:13";
-      timeMtDropoff: string; // "2024-05-06 15:43:57";
-      timePtPickup: string; // "2024-05-06 15:43:57";
-      timePtDropoff: string; // "2024-05-06 15:44:05";
-    }[];
-    containerId: string;
-    containerSize: string;
-    containerWiRef: string;
-    created: string;
-    destSlot: string;
-    moveKind: string;
-    moveStage: string;
-    originSlot: string;
-    updated: string;
-  }[]
->([]);
+const DATALIST = ref<RECORD[]>([]);
 
 const DATAHEAD: Ref<TableColumnsType> = ref<TableColumnsType>([
   {
@@ -127,7 +205,7 @@ const DATAHEAD: Ref<TableColumnsType> = ref<TableColumnsType>([
     dataIndex: "containerWiRef",
     key: "containerWiRef",
     fixed: "left",
-    width: 140,
+    width: 180,
   },
   {
     title: "箱号",
@@ -151,7 +229,7 @@ const DATAHEAD: Ref<TableColumnsType> = ref<TableColumnsType>([
     title: "起始位置",
     dataIndex: "originSlot",
     key: "originSlot",
-    width: 240,
+    width: 260,
   },
   {
     title: "目标位置",
@@ -163,13 +241,13 @@ const DATAHEAD: Ref<TableColumnsType> = ref<TableColumnsType>([
     title: "更新时间",
     dataIndex: "updated",
     key: "updated",
-    width: 150,
+    width: 180,
   },
   {
     title: "创建时间",
     dataIndex: "created",
     key: "created",
-    width: 150,
+    width: 180,
   },
   {
     title: "任务节点",
@@ -185,22 +263,17 @@ defineExpose({
     initialization();
   },
   onCloseInfoCard: () => {},
-  setTitle: () => {
-    return `任务管理`;
-  },
+  setTitle: () => `任务管理`,
 } as InfoCardDefaultSlot);
 
 const getList = () => {
   return axiosInstance.get({ url: `/ecs-interface/task-operational-control/selectWIList` });
 };
 
-const getItem = (name) => {
+const getItem = (key: string) => {
   return axiosInstance.get({
     url: `/ecs-interface/task-operational-control/selectTaskList`,
-    params: {
-      WI: name,
-      CTN: name,
-    },
+    params: { WI: key, CTN: key },
   });
 };
 
@@ -209,21 +282,14 @@ const onSearch = (searchValue: string) => {
     initialization();
     return;
   }
-  getItem(searchValue)
-    .then((response) => {
-      if (Array.isArray(response)) {
-        DATALIST.value.length = 0;
-        response.forEach((item, index) => {
-          item.key = index;
-          DATALIST.value.push(item);
-        });
-      } else {
-        message.error("查询失败");
-      }
-    })
-    .catch((err) => {
-      message.error("查询失败");
+  DATALIST.value.length = 0;
+  getItem(searchValue).then((response) => {
+    if (!Array.isArray(response)) return;
+    response.forEach((item, index) => {
+      item.key = index;
+      DATALIST.value.push(item);
     });
+  });
 };
 
 const onRefresh = () => {
@@ -231,28 +297,33 @@ const onRefresh = () => {
 };
 
 const initialization = () => {
-  loading.value = true;
-  getList()
-    .then((response) => {
-      if (Array.isArray(response)) {
-        DATALIST.value.length = 0;
-        response.forEach((item, index) => {
-          item.key = index;
-          DATALIST.value.push(item);
-        });
-        loading.value = false;
-      } else {
-        message.error("获取数据失败");
-      }
-    })
-    .catch((err) => {
-      message.error("获取数据失败");
+  tableLoading.value = true;
+  DATALIST.value.length = 0;
+  getList().then((response) => {
+    if (!Array.isArray(response)) return;
+    response.forEach((item, index) => {
+      item.key = index;
+      DATALIST.value.push(item);
     });
+    tableLoading.value = false;
+  });
 };
 
 // ================================================================
 // 操作
 // ================================================================
+const tableOnExpand = (expanded: boolean, record: RECORD) => {
+  // 如果点击是打开扩展, 那么就请求接口, 获取此条数据的详细内容
+  if (expanded !== true) return;
+  getItem(record.containerWiRef).then((response) => {
+    const responseItem = response[0];
+    const dataItem = DATALIST.value.find((item) => item.containerWiRef === record.containerWiRef);
+    if (!dataItem) return;
+    dataItem.ahtOrderDOS = responseItem.ahtOrderDOS;
+    dataItem.ascOrderDOS = responseItem.ascOrderDOS;
+    dataItem.ascTransportOrderDOS = responseItem.ascTransportOrderDOS;
+  });
+};
 </script>
 
 <style lang="scss">
@@ -268,6 +339,12 @@ const initialization = () => {
     .refresh {
       margin-left: auto;
     }
+  }
+
+  .copybtn-container {
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
 
   .task-information {
@@ -295,14 +372,80 @@ const initialization = () => {
         display: flex;
         line-height: 1.8;
 
-        .property {
-          text-align: right;
-          width: 40%;
-          padding-right: 10px;
+        .object-pvc {
+          width: 100%;
+          display: flex;
+          .property {
+            text-align: right;
+            width: 40%;
+            padding-right: 10px;
+          }
+
+          .property-value {
+            width: 60%;
+          }
+        }
+      }
+    }
+  }
+}
+
+.dynamic-form {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+
+  .dynamic-form-header {
+    width: 100%;
+    padding: 20px 10px;
+  }
+
+  .ant-table-wrapper.dynamic-form-table {
+    padding: 0 15px;
+    min-height: 505px;
+
+    .ant-table {
+      .ant-table-container {
+        border: 1px solid var(--overlay-border);
+
+        .ant-table-cell-fix-left,
+        .ant-table-cell-fix-right {
+          opacity: 0.9;
         }
 
-        .property-value {
-          width: 60%;
+        .ant-table-header {
+          .options-cell {
+            text-align: center;
+          }
+        }
+
+        .ant-table-body {
+          min-height: 400px;
+
+          .ant-table-cell {
+            line-height: 1.5;
+          }
+
+          .img-status-cell {
+            display: flex;
+            align-items: center;
+            img {
+              width: 25px;
+            }
+          }
+
+          .svg-cell {
+            display: flex;
+            align-items: center;
+          }
+
+          .options-cell {
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-evenly;
+            color: var(--overlay-primary-color);
+          }
         }
       }
     }

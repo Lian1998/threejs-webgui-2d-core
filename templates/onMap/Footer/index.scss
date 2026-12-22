@@ -1,6 +1,6 @@
 #gui-container {
   #gui-footer {
-    width: 100%;
+    transform: translateY(0%);
     padding: 5px 0;
     display: flex;
     align-items: center;
@@ -11,8 +11,8 @@
     border-top: 3px solid var(--ui-background-darker);
 
     #mouseposition-listen {
+      // width: 270px;
       display: flex;
-
       svg {
         fill: var(--ui-font);
         margin-left: 10px;
@@ -21,39 +21,36 @@
       }
     }
 
+    .doorWarningInfo {
+      flex-grow: 1;
+      display: flex;
+      color: rgb(223, 226, 37);
+      margin-left: 15px;
+      margin-right: 10px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 920px;
+    }
+
     .legends {
       display: flex;
       margin-left: auto;
 
-      .device-status {
+      .group {
         display: flex;
         align-items: center;
         justify-content: center;
         margin-right: 10px;
 
-        .device-status-id {
-          font-weight: bolder;
+        .group-name {
+          font-weight: bold;
           margin-right: 10px;
         }
 
         span {
           margin-right: 8px;
-        }
-      }
-
-      .classes {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        margin-right: 10px;
-
-        .class-name {
-          font-weight: bolder;
-          margin-right: 10px;
-        }
-
-        span {
-          margin-right: 8px;
+          font-size: 13px;
         }
       }
     }

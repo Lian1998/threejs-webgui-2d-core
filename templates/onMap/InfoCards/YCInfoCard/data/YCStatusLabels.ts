@@ -19,7 +19,7 @@ export const YCStatusLabels = ref<BaseStatusLabelItem[]>([
       on: `${IMAGE_BASE_SRC}current_auto.png`,
     },
     subject: "ControlMode",
-    description: "Remote远程控制",
+    description: "自动模式",
     description_i18n: "",
   },
   {
@@ -31,5 +31,16 @@ export const YCStatusLabels = ref<BaseStatusLabelItem[]>([
     subject: "MAINTAIN",
     description: "维修模式",
     description_i18n: "",
+  },
+  {
+    src: `${IMAGE_BASE_SRC}anchor.png`,
+    status: {
+      off: `${IMAGE_BASE_SRC}anchor.png`,
+      on: `${IMAGE_BASE_SRC}anchor_green.png`,
+    },
+    subject: "GantryAnchor",
+    description: "大车锚定",
+    description_i18n: "",
+    actived: false,
   },
 ]);

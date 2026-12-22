@@ -12,8 +12,8 @@
           font-size: 12px;
 
           .ant-avatar {
-            width: 28px;
-            height: 28px;
+            width: 34px;
+            height: 34px;
             border-radius: 50%;
             background-color: #ffffff;
             margin-right: 6px;
@@ -36,6 +36,7 @@
 .user-dropdown-overlay {
   .ant-dropdown-menu-item {
     .ant-dropdown-menu-title-content {
+      max-width: 120px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;

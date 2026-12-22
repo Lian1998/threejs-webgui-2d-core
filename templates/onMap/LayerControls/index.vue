@@ -16,8 +16,8 @@
 </template>
 
 <script lang="ts" setup>
-import "./index.scss";
-import SvgIcon from "@/components/Icon/src/SvgIcon.vue";
+import "./index_6.scss";
+import { SvgIcon } from "@/components/Icon";
 import { subbuttonClicked } from "./index";
 import { btnControllers } from "./index";
 import { computed } from "vue";
@@ -33,11 +33,12 @@ const subbuttonClassList = computed(() => (index) => {
 // import "./calculate_buttons_style";
 
 const subbuttonConfiguration = [
-  // { title: "IGV标签", iconName: "mapui-tlabel", iconSize: 27 },
-  // { title: "IGV路径", iconName: "mapui-troute", iconSize: 25 },
-  // { title: "基站信号", iconName: "mapui-tsignalb", iconSize: 30 },
-  // { title: "禁行区", iconName: "mapui-tblock", iconSize: 27 },
-  // { title: "QC岸桥循环方向", iconName: "mapui-tcycle" },
+  { title: "IGV标签", iconName: "mapui-tlabel", iconSize: 27 },
+  { title: "IGV路径", iconName: "mapui-troute", iconSize: 25 },
+  { title: "基站信号", iconName: "mapui-tsignalb", iconSize: 30 },
+  { title: "突出禁行区", iconName: "mapui-tblock", iconSize: 27 },
+  { title: "岸桥循环方向", iconName: "mapui-tcycle" },
+  { title: "预设禁行区", iconName: "mapui-tpredef" },
 ];
 
 const mainbuttonClicked = () => {

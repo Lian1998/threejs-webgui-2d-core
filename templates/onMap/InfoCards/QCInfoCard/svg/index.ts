@@ -1,88 +1,182 @@
 import { SVG } from "@svgdotjs/svg.js";
 
-import { hasContainerGeometry } from "@2dmapv2/inMap/containerGeometry.ts";
-import { SocketioSubModule } from "@2dmapv2/classes/SocketioHelper";
-
 // 需要加载的图片资源
 const imageResources = [
-  // {
-  //   father: "#mtTrolley",
-  //   replaced: "#mtTrolley_replaced",
-  //   url: "/v2/trolley.png",
-  //   svgdotjs_image: undefined,
-  // },
+  // 主小车(海测)
+  {
+    father: "#mtwsTrolley",
+    replaced: "#mtwsTrolley_replaced",
+    width: 20,
+    height: 28,
+    url: "/v2/trolley.png",
+    svgdotjs_image: undefined,
+  },
+  {
+    father: "#mtwsContainer",
+    replaced: "#mtwsContainer_replaced",
+    width: 20,
+    height: 22,
+    url: "/v2/container.png",
+    svgdotjs_image: undefined,
+  },
+
+  // 主小车(陆侧)
+  {
+    father: "#mtlsTrolley",
+    replaced: "#mtlsTrolley_replaced",
+    width: 20,
+    height: 28,
+    url: "/v2/trolley.png",
+    svgdotjs_image: undefined,
+  },
+  {
+    father: "#mtlsContainer",
+    replaced: "#mtlsContainer_replaced",
+    width: 20,
+    height: 22,
+    url: "/v2/container.png",
+    svgdotjs_image: undefined,
+  },
+
+  // 门架小车
+  {
+    father: "#ptTrolley",
+    replaced: "#ptTrolley_replaced",
+    width: 20,
+    height: 28,
+    url: "/v2/trolley.png",
+    svgdotjs_image: undefined,
+  },
+  {
+    father: "#ptContainer",
+    replaced: "#ptContainer_replaced",
+    width: 20,
+    height: 22,
+    url: "/v2/container.png",
+    svgdotjs_image: undefined,
+  },
+
+  // 平台箱
+  {
+    father: "#pfwsContainer",
+    replaced: "#pfwsContainer_replaced",
+    width: 20,
+    height: 22,
+    url: "/v2/container.png",
+    svgdotjs_image: undefined,
+  },
+  {
+    father: "#pflsContainer",
+    replaced: "#pflsContainer_replaced",
+    width: 20,
+    height: 22,
+    url: "/v2/container.png",
+    svgdotjs_image: undefined,
+  },
 ];
 
-export const initializeSvgPack = async (domElement: HTMLElement, svgRawContent: string) => {
+export const initializeCraneSVGPack = async (domElement: HTMLElement, svgRawContent: string, isMTDoubleSpreader: boolean = false) => {
+  const draw = SVG().addTo(domElement);
+  draw.svg(svgRawContent);
+
   return new Promise((resolve, reject) => {
-    const draw = SVG().addTo(domElement);
-    draw.svg(svgRawContent);
-
     const onImagesLoaded = () => {
-      const mt = draw.find("#MtPosMovement_00000129176291763188453190000010718998750784696466_")[0];
-      const mtRopes = draw.find("#MtRope")[0];
-      const mtTrolley = draw.find("#MtPosMovement")[0];
-      const mtContainer = draw.find("#MtSprLock")[0];
+      // 岸桥轨道车
+      const mt = draw.find("#mtElement")[0];
+      const pt = draw.find("#ptElement")[0];
 
-      const pt = draw.find("#PtPosMovement_00000127017517198924617760000016271918902048435629_")[0];
-      const ptRopes = draw.find("#PtRope")[0];
-      const ptTrolley = draw.find("#PtPosMovement")[0];
-      const ptContainer = draw.find("#PtSprLock")[0];
+      // mt
+      const mtwsRopes = draw.find("#mtwsRopes")[0];
+      const mtwsTrolley = draw.find("#mtwsTrolley")[0];
+      const mtwsContainer = draw.find("#mtwsContainer")[0];
+      const mtlsRopes = draw.find("#mtlsRopes")[0];
+      const mtlsTrolley = draw.find("#mtlsTrolley")[0];
+      const mtlsContainer = draw.find("#mtlsContainer")[0];
 
+      // pt
+      const ptRopes = draw.find("#ptRopes")[0];
+      const ptTrolley = draw.find("#ptTrolley")[0];
+      const ptContainer = draw.find("#ptContainer")[0];
+
+      // platform
       const pfwsContainer = draw.find("#pfwsContainer")[0];
       const pflsContainer = draw.find("#pflsContainer")[0];
 
-      const pp = 886.3 / 144; // 比例尺(svg单位/m)
+      const offsetX = 18.0;
+      const pp = 1054.3 / 124; // 比例尺(svg单位/m)
+      const ppRatioX = 1.0;
+      const ppX = pp * ppRatioX;
 
       /** 主小车集装箱横坐标设置 */
-      const setMTPositionX = (dtoX: number) => {
-        const start = 25;
-        const newMatrixV = start - dtoX * pp; // 后端传输的移动距离(相对于框架)*比例尺
-        const newMatrixString = `matrix(1,0,0,1,${newMatrixV},0)`;
-        mt.attr("transform", newMatrixString);
+      const setMtPositionX = (dtoX: number) => {
+        const axisX = offsetX + dtoX * ppX; // -57.0
+        mt.x(axisX);
       };
 
       /** 门架小车集装箱横坐标设置 */
-      const setPTPositionX = (dtoX: number) => {
-        const start = -16;
-        const newMatrixV = start - dtoX * pp; // 后端传输的移动距离(相对于框架)*比例尺
-        const newMatrixString = `matrix(1,0,0,1,${newMatrixV},0)`;
-        pt.attr("transform", newMatrixString);
+      const setPtPositionX = (dtoX: number) => {
+        const axisX = offsetX + dtoX * ppX; // -57.0
+        pt.x(axisX);
       };
 
-      /** 主小车集装箱纵坐标设置 */
-      const setMTPositionY = (dtgY: number) => {
-        const newMatrixV = (47.3 - dtgY) * pp; //defaultY[layerNo] - sectionStatus.distanceZ * pp; // 后端传输的高度*比例尺
-        const newMatrixString = `matrix(1,0,0,1,0,${newMatrixV})`;
-        mtTrolley.attr("transform", newMatrixString);
+      const offsetY = -15.0;
+      const groundYBase = 624.6 + offsetY; // 地面Y坐标
+      const halfTrolley_Amp_Container_Height = 28; // 294 - 244
+      const rail1 = 224; // 主轨道
+      const rail2 = 466; // 门架轨道
+      const ppY = (rail2 - rail1) / (46 - 15);
 
-        const ropes = mtRopes.children();
+      /** 主小车集装箱纵坐标设置 */
+      const setMtPositionY = (dtgY: number) => {
+        const trolley_Y = groundYBase - dtgY * ppY;
+
+        mtwsTrolley.y(trolley_Y);
+        mtwsContainer.y(trolley_Y + halfTrolley_Amp_Container_Height);
+        const ropes = mtwsRopes.children();
         for (let i = 0; i < ropes.length; i++) {
           const rope = ropes[i];
-          rope.attr("y2", 232.3 + newMatrixV);
+          const height = trolley_Y - rail1 + 5;
+          rope.height(height > 0 ? height : 0);
+        }
+
+        if (isMTDoubleSpreader) {
+          mtlsTrolley.y(trolley_Y);
+          mtlsContainer.y(trolley_Y + halfTrolley_Amp_Container_Height);
+          const ropes = mtlsRopes.children();
+          for (let i = 0; i < ropes.length; i++) {
+            const rope = ropes[i];
+            const height = trolley_Y - rail1 + 5;
+            rope.height(height > 0 ? height : 0);
+          }
         }
       };
 
       /** 门架小车集装箱纵坐标设置 */
-      const setPTPositionY = (dtgY: number) => {
-        const newMatrixV = (11.7 - dtgY) * pp; //defaultY[layerNo] - sectionStatus.distanceZ * pp; // 后端传输的高度*比例尺
-        const newMatrixString = `matrix(1,0,0,1,0,${newMatrixV})`;
-        ptTrolley.attr("transform", newMatrixString);
+      const setPtPositionY = (dtgY: number) => {
+        const trolley_Y = groundYBase - dtgY * ppY;
+        ptTrolley.y(trolley_Y);
+        ptContainer.y(trolley_Y + halfTrolley_Amp_Container_Height);
 
         const ropes = ptRopes.children();
         for (let i = 0; i < ropes.length; i++) {
           const rope = ropes[i];
-          rope.attr("y2", 450.8 + newMatrixV);
+          const height = trolley_Y - rail2 + 2;
+          rope.height(height > 0 ? height : 0);
         }
       };
 
-      /** 主小车集装箱显示设置 */
-      const setMTContainerVisiablity = (visiable: boolean) => {
-        if (visiable) mtContainer.show();
-        else mtContainer.hide();
+      /** 主小车(海侧)集装箱显示设置 */
+      const setMTWSContainerVisiablity = (visiable: boolean) => {
+        if (visiable) mtwsContainer.show();
+        else mtwsContainer.hide();
+      };
+      /** 主小车(陆侧)集装箱显示设置 */
+      const setMTLSContainerVisiablity = (visiable: boolean) => {
+        if (visiable) mtlsContainer.show();
+        else mtlsContainer.hide();
       };
       /** 门架小车集装箱显示设置 */
-      const setPTContainerVisiablity = (visiable: boolean) => {
+      const setPtContainerVisiablity = (visiable: boolean) => {
         if (visiable) ptContainer.show();
         else ptContainer.hide();
       };
@@ -98,84 +192,32 @@ export const initializeSvgPack = async (domElement: HTMLElement, svgRawContent: 
       };
 
       /** 复位 */
-      const resetStatus = (id: string, socketioHelper: SocketioSubModule) => {
-        setMTPositionX(0.0);
-        setPTPositionX(0.0);
-        setMTPositionY(47.3);
-        setPTPositionY(11.7);
-        setPTContainerVisiablity(false);
-        setMTContainerVisiablity(false);
+      const resetStatus = () => {
+        setMTWSContainerVisiablity(false);
+        if (isMTDoubleSpreader) setMTLSContainerVisiablity(false);
+        setPtContainerVisiablity(false);
         setPFWSContainerVisiablity(false);
         setPFLSContainerVisiablity(false);
-
-        // 主小车位置
-        socketioHelper.registerListener<{ value: 11775; code: "DC01" }>(`DF.QC.${id}.QCMtTrolleyPos`, (itemValue) => {
-          setMTPositionX(itemValue.value / 1000.0);
-        });
-
-        // 门架小车位置
-        socketioHelper.registerListener<{ value: 920; code: "DC01" }>(`DF.QC.${id}.QCPtTrolleyPos`, (itemValue) => {
-          setPTPositionX(itemValue.value / 1000.0);
-        });
-
-        // 主小车起升
-        socketioHelper.registerListener<{ value: 618; code: "DC01" }>(`DF.QC.${id}.QCMtHoistPos`, (itemValue) => {
-          setMTPositionY(itemValue.value / 100.0);
-        });
-
-        // 门架小车起升
-        socketioHelper.registerListener<{ value: 1610; code: "DC01" }>(`DF.QC.${id}.QCPtHoistPos`, (itemValue) => {
-          setPTPositionY(itemValue.value / 100.0);
-        });
-
-        // 门架小车锁头
-        socketioHelper.registerListener<{ value: 1 | 2; code: "DC04" }>(`DF.QC.${id}.QCPtSprdTwist`, (itemValue) => {
-          setPTContainerVisiablity(false);
-          if (itemValue.value === 1) {
-            setPTContainerVisiablity(true);
-          }
-        });
-
-        // 主小车锁头
-        socketioHelper.registerListener<{ value: 1 | 2; code: "DC01" }>(`DF.QC.${id}.QCMtWsSprdTwist`, (itemValue) => {
-          setMTContainerVisiablity(false);
-          if (itemValue.value === 1) {
-            setMTContainerVisiablity(true);
-          }
-        });
-
-        // 平台水侧锁头
-        socketioHelper.registerListener<{ value: 1 | 2; code: "DC01" }>(`DF.QC.${id}.QCPfWsPadSize`, (itemValue) => {
-          setPFWSContainerVisiablity(false);
-          if (hasContainerGeometry(itemValue.value)) {
-            setPFWSContainerVisiablity(true);
-          }
-        });
-
-        // 平台陆侧锁头
-        socketioHelper.registerListener<{ value: 1 | 2; code: "DC04" }>(`DF.QC.${id}.QCPfLsPadSize`, (itemValue) => {
-          setPFLSContainerVisiablity(false);
-          if (hasContainerGeometry(itemValue.value)) {
-            setPFLSContainerVisiablity(true);
-          }
-        });
+        setMtPositionX(10);
+        setMtPositionY(15);
+        setPtPositionX(20);
+        setPtPositionY(5);
       };
 
       resolve({
         draw,
-        setMTPositionX,
-        setPTPositionX,
-        setMTPositionY,
-        setPTPositionY,
-        setMTContainerVisiablity,
-        setPTContainerVisiablity,
+        setMtPositionX,
+        setPtPositionX,
+        setMtPositionY,
+        setPtPositionY,
+        setMTWSContainerVisiablity,
+        setMTLSContainerVisiablity,
+        setPtContainerVisiablity,
         setPFWSContainerVisiablity,
         setPFLSContainerVisiablity,
         resetStatus,
       });
     };
-
-    let loadedImages = 0;
 
     // 不需要换图片
     if (imageResources.length <= 0) {
@@ -183,17 +225,28 @@ export const initializeSvgPack = async (domElement: HTMLElement, svgRawContent: 
     }
     // 需要换图片
     else {
+      let needLoad = 0;
+      let loadedImages = 0;
       for (let i = 0; i < imageResources.length; i++) {
         const imageResourcesObject = imageResources[i];
-        imageResourcesObject.svgdotjs_image = draw.image(imageResourcesObject.url).on("load", () => {
+        const fatherS = draw.find(imageResourcesObject.father)[0];
+        if (!fatherS) continue;
+        needLoad += 1;
+        imageResourcesObject.svgdotjs_image = draw.image(imageResourcesObject.url);
+        const newS = imageResourcesObject.svgdotjs_image;
+        imageResourcesObject.svgdotjs_image.on("load", () => {
           const fatherS = draw.find(imageResourcesObject.father)[0];
-          const replacedS = draw.find(imageResourcesObject.replaced)[0];
-          imageResourcesObject.svgdotjs_image.addTo(fatherS);
-          imageResourcesObject.svgdotjs_image.move(replacedS.x(), replacedS.y());
-          replacedS.remove();
+          const replacedS = draw.find(imageResourcesObject.replaced)[0]; // 被替换掉的元素
+          newS.addTo(fatherS);
+          newS.move(replacedS.x(), replacedS.y());
+          // 是否预设了图片的大小
+          if (imageResourcesObject.width && imageResourcesObject.height) {
+            newS.size(imageResourcesObject.width, imageResourcesObject.height);
+          }
+          replacedS.remove(); // 从dom中去除被替换掉的元素
 
           loadedImages += 1;
-          if (loadedImages === imageResources.length) {
+          if (loadedImages >= needLoad) {
             onImagesLoaded();
           }
         });

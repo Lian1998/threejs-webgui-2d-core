@@ -3,54 +3,62 @@ import { quayLayer } from "@2dmapv2/inMap/";
 import Polygon from "ol/geom/Polygon.js";
 import Feature from "ol/Feature";
 import Style from "ol/style/Style";
+// import { STATIC_OFFSET_X, STATIC_OFFSET_Y } from "@2dmapv2/inMap/coordinateTrans";
 import { getColorFill } from "@2dmapv2/classes/colorConfig";
 
 export const initLayer = () => {
   const quayLayer_source = quayLayer.getSource();
-  const fill = getColorFill("QUAY");
+  const fill = getColorFill("BACKGROUND");
+  const xMin = 565749.58;
+  const xMax = 567646.01;
+  const yMin = 2395927.65;
+  const yMax = 2397680.59; // 2397677.63;
+
+  // 尝试自己将岸边转化为小矩形
+  // const tile_size = 50.0;
+  // const tile_padding = 50.0;
+  // const tile_size_half = tile_size / 2;
+
+  // const xNum = Math.floor((xMax - xMin) / tile_size);
+  // const yNum = Math.floor((yMax - yMin) / tile_size);
+
+  // for (let x = 0; x < xNum; x++) {
+  //   const centerX = xMin + tile_size * x + tile_size_half;
+  //   for (let y = 0; y < yNum; y++) {
+  //     const centerY = yMin + tile_size * y + tile_size_half;
+
+  //     const feature = new Feature({
+  //       geometry: new Polygon([
+  //         [
+  //           [centerX - tile_size_half - tile_padding, centerY - tile_size_half - tile_padding],
+  //           [centerX - tile_size_half - tile_padding, centerY + tile_size_half + tile_padding],
+  //           [centerX + tile_size_half + tile_padding, centerY + tile_size_half + tile_padding],
+  //           [centerX + tile_size_half + tile_padding, centerY - tile_size_half - tile_padding],
+  //           [centerX - tile_size_half - tile_padding, centerY - tile_size_half - tile_padding],
+  //         ],
+  //       ]),
+  //     });
+  //     feature.setId(`quayTile_${x}_${y}`);
+  //     const style = new Style({ fill: fill });
+  //     feature.setStyle(style);
+  //     quayLayer_source.addFeature(feature);
+  //   }
+  // }
 
   // 强制渲染
   quayLayer.renderBuffer_ = 2000;
   const feature = new Feature({
     geometry: new Polygon([
       [
-        // 左上角
-        [484869.30207537673, 2493686.9366520057],
-
-        // 右上角 ~ 右下角
-        [485824.9303009511, 2493686.9366520057],
-        [485824.5570000067, 2493579.675333236],
-        [485834.2364946088, 2493578.6001140936],
-        [485845.3499884112, 2493575.85232455],
-        [485855.2684682938, 2493571.6709204195],
-        [485861.3629648951, 2493568.206329052],
-        [485868.413468257, 2493563.5470461026],
-        [485875.1054718188, 2493556.9762588106],
-        [485881.5584682202, 2493548.613439615],
-        [485886.2189656212, 2493540.967444118],
-        [485889.56495646155, 2493533.5603716252],
-        [485892.3134622225, 2493525.1975633674],
-        [485893.98644670215, 2493516.5958102304],
-        [485894.464461023, 2493511.458648461],
-        [485894.7097206221, 2493225.1424809946],
-        [485880.9383607881, 2493187.310037068],
-        [485878.29001583066, 2493181.882353129],
-        [485877.0982642367, 2493177.3813617155],
-        [485876.43619618204, 2493170.3650897196],
-        [485875.64169511944, 2493163.216443466],
-
-        // 右下角 ~ 补充岸
-        [486364.98562494497, 2493163.216443466],
-        [486364.98562494497, 2492904.6590788406],
-        [483841.1358025643, 2492904.6590788406],
-        [483841.1358025643, 2493687.4233354526],
-
-        // 闭合
-        [484869.30207537673, 2493686.9366520057],
+        [xMin, yMin],
+        [xMin, yMax],
+        [xMax, yMax],
+        [xMax, yMin],
+        [xMin, yMin],
       ],
     ]),
   });
-  feature.setId(`quay`);
+  feature.setId(`quayTile`);
   const style = new Style({ fill: fill });
   feature.setStyle(style);
   quayLayer_source.addFeature(feature);

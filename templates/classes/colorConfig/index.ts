@@ -1,5 +1,4 @@
 import Fill from "ol/style/Fill";
-import Stroke from "ol/style/Stroke";
 import inmapColorConfig_javascriptObject from "./inMapColorConfig";
 
 import { DEFAULT_COLOR } from "./inMapColorConfig";
@@ -9,13 +8,12 @@ import { MAP2JSON } from "./utils";
 
 import { map } from "@2dmapv2/inMap/index";
 
-import defaultColorConfig_light from "./default.light.json?raw";
-import defaultColorConfig_dark from "./default.dark.json?raw";
+import defaultColorConfig from "./default.json?raw";
+import defaultColorConfig_dark from "./default_dark.json?raw";
 
 let rootCSS_context; // rootCSS上下文
 export const CONFIG_STRING_MAP = new Map(); // 配置点与颜色字符串的映射
 export const CONFIG_FILL_MAP = new Map<string, Fill>(); // 配置点与Openlayers的Fill对象的映射
-export const CONFIG_STROKE_MAP = new Map<string, Stroke>(); // 配置点与颜色字符串的映射
 export const LS_PREFIX = "2dmapv2:colorconfig:";
 
 /**
@@ -38,53 +36,23 @@ export const getColorString = (name: string) => {
  * openlayers通过给Feature的Style提供Fill对象来获取部分的渲染状态(FrameState);
  * 目的是通过利用缓存的机制来减少生成对象的量以减少内存抖动;
  * @param name 配置点
- * @param namedManagement 默认(不传)配置点作为主键, 传ture配置点对应颜色作为主键, 传false直接将name作为主键
- * @returns {Fill}
- */
-export const getColorFill = (name: string, namedManagement?: boolean): Fill => {
-  let key = name;
-  if (namedManagement === undefined) key = name;
-  else if (namedManagement === true) key = getColorString(name);
-  else key = name;
-
-  let colorString = name;
-  if (namedManagement === undefined) colorString = getColorString(name);
-  else if (namedManagement === true) colorString = getColorString(name);
-  else colorString = name;
-
-  if (!CONFIG_FILL_MAP.get(key)) {
-    const fill = new Fill({ color: colorString });
-    CONFIG_FILL_MAP.set(key, fill);
-  }
-  const fill = CONFIG_FILL_MAP.get(key);
-  return fill;
-};
-
-/**
- * 根据配置点, 返回openlayers的Stroke对象;
- * openlayers通过给Feature的Style提供Fill对象来获取部分的渲染状态(FrameState);
- * 目的是通过利用缓存的机制来减少生成对象的量以减少内存抖动;
- * @param name 配置点
  * @param namedManagement 是使用配置点作为key还是以配置点查询出的颜色作为key
  * @returns {Fill}
  */
-export const getColorStroke = (name: string, namedManagement?: boolean): Stroke => {
+export const getColorFill = (name: string, namedManagement: boolean = true): Fill => {
   let key = name;
-  if (namedManagement === undefined) key = name;
-  else if (namedManagement === true) key = getColorString(name);
-  else key = name;
-
-  let colorString = name;
-  if (namedManagement === undefined) colorString = getColorString(name);
-  else if (namedManagement === true) colorString = getColorString(name);
-  else colorString = name;
-
-  if (!CONFIG_STROKE_MAP.get(key)) {
-    const stroke = new Stroke({ color: colorString });
-    CONFIG_STROKE_MAP.set(key, stroke);
+  // 检查是否启用了将配置点作为缓存的key, 如果手动传输了false, 将以颜色作为缓存, 缓存面积更大
+  if (!namedManagement) key = getColorString(name);
+  // 是否针对该key生成过Fill对象, 如果没有生成过, 需要生成新的Fill对象
+  const fill = CONFIG_FILL_MAP.get(key);
+  if (!fill) {
+    let colorString = DEFAULT_COLOR;
+    if (!namedManagement) colorString = key;
+    else colorString = getColorString(key);
+    const fill = new Fill({ color: colorString });
+    CONFIG_FILL_MAP.set(key, fill);
   }
-  const stroke = CONFIG_STROKE_MAP.get(key);
-  return stroke;
+  return CONFIG_FILL_MAP.get(key);
 };
 
 /**
@@ -188,14 +156,13 @@ export const initColorConfig = () => {
   recuringConfig(CONFIG_STRING_MAP, inmapColorConfig_javascriptObject); // 将 inmapColorConfig_javascriptObject 作为配置项读取
 
   // 把当前发布定义的主题色存储到localStorage中
-  window.localStorage.setItem(`${LS_PREFIX}default_light`, defaultColorConfig_light);
+  window.localStorage.setItem(`${LS_PREFIX}default`, defaultColorConfig);
   window.localStorage.setItem(`${LS_PREFIX}default_dark`, defaultColorConfig_dark);
 
   // 读当前配置
   const jsonString = window.localStorage.getItem(`${LS_PREFIX}local`);
   const json = JSON.parse(jsonString) ?? {};
-  // 如果localStorage中存在已存配置并且指定了风格, 则替换为最新的风格化颜色配置字符串
-  if (json["NAME"] == "light") window.localStorage.setItem(`${LS_PREFIX}local`, defaultColorConfig_light);
+  if (json["NAME"] == "light") window.localStorage.setItem(`${LS_PREFIX}local`, defaultColorConfig);
   else if (json["NAME"] == "dark") window.localStorage.setItem(`${LS_PREFIX}local`, defaultColorConfig_dark);
 
   // 看看是否有存储过本地配色

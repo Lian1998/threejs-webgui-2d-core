@@ -31,7 +31,7 @@ import { clearLocalStorage } from "@2dmapv2/classes/colorConfig";
 import { Button } from "ant-design-vue";
 
 const configurations = {
-  light: ["light", "/v2/onmap/Light.png", `${LS_PREFIX}default_light`],
+  light: ["light", "/v2/onmap/Light.png", `${LS_PREFIX}default`],
   dark: ["dark", "/v2/onmap/Dark.png", `${LS_PREFIX}default_dark`],
 };
 
@@ -43,7 +43,9 @@ defineExpose({
     initialization();
   },
   onCloseInfoCard: () => {},
-  setTitle: () => "客户端颜色配置",
+  setTitle: () => {
+    return "客户端设置";
+  },
 } as InfoCardDefaultSlot);
 
 const initialization = () => {

@@ -1,11 +1,11 @@
+import { map } from "@2dmapv2/inMap/";
 import { MAP_MIN_ZOOM } from "@2dmapv2/inMap/viewport_projection";
-
 import { throttle } from "lodash-es";
 
 /**
  * 初始化Openlayers的选择事件管线
  */
-export const initSelectPipeLine = (map) => {
+export const initSelectPipeLine = () => {
   let featurePointer = undefined; // 当前悬浮的
   let lastMoveinFeaturePointer = undefined; // 上一个悬浮的
   let lastSelectedFeaturePointer = undefined; // 上一个选择的
@@ -13,7 +13,7 @@ export const initSelectPipeLine = (map) => {
 
   // 监听鼠标指针在地图上的移动事件
   let _pixel = undefined;
-  const _detect = () => {
+  const onPointerMove = () => {
     const feature = map.forEachFeatureAtPixel(
       _pixel,
       (feature, layer) => {
@@ -22,9 +22,9 @@ export const initSelectPipeLine = (map) => {
         return feature;
       },
       {
-        hitTolerance: 5.0, // 允许像素误差
+        // hitTolerance: 5, // 允许像素误差
         layerFilter: (layer) => {
-          if (layer.get("selectable") && layer.getVisible()) return true;
+          if (layer.get("selectable")) return true;
           return false;
         },
       },
@@ -64,11 +64,11 @@ export const initSelectPipeLine = (map) => {
       movein(lastMoveinFeaturePointer);
     }
   };
-  const onDetect = throttle(_detect, 50, { trailing: true });
+  const onPointerMove_throttle = throttle(onPointerMove, 50, { trailing: true });
   map.addEventListener("pointermove", (e) => {
     const { pixel, originalEvent } = e;
     _pixel = pixel;
-    onDetect();
+    onPointerMove_throttle();
   });
 
   // 监听点击在地图上的事件
@@ -150,14 +150,29 @@ export const initSelectPipeLine = (map) => {
     }
 
     lastSelectedFeaturePointer = feature;
-    if (feature) {
-      const selectedFunc = feature.get("selected");
-      if (selectedFunc) selectedFunc();
-      const coordinates = feature.getGeometry().flatCoordinates;
-      if (Array.isArray(coordinates) && coordinates.length >= 2) {
-        const view = map.getView();
-        view.animate({ center: coordinates, duration: 500, zoom: zoomLevel ? zoomLevel : MAP_MIN_ZOOM + 1 });
+    if (!feature) return;
+    if (!map) return;
+    const selectedFunc = feature.get("selected");
+    if (selectedFunc) selectedFunc();
+
+    const coordinates = feature.getGeometry().flatCoordinates;
+    let viewCenter = undefined;
+    try {
+      if (!Array.isArray(coordinates)) return;
+      // 如果几何只有两个顶点 那么应该是一个 PointGeometry, 中心点就是这个顶点
+      if (coordinates.length === 2) viewCenter = coordinates;
+      // 如果几何有多个顶点 那么尝试使用其包围盒计算中心点
+      else {
+        const extent = feature.getGeometry().getExtent();
+        viewCenter = [(extent[0] + extent[2]) / 2, (extent[1] + extent[3]) / 2];
       }
+
+      const view = map.getView();
+      if (viewCenter !== undefined) {
+        view.animate({ center: viewCenter, duration: 500, zoom: zoomLevel ? zoomLevel : MAP_MIN_ZOOM + 1 });
+      }
+    } catch (error) {
+      console.error(error);
     }
   };
 

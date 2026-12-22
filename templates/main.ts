@@ -25,11 +25,13 @@ import { useAppStore } from "@/store/modules/app";
 import { PermissionModeEnum } from "@/enums/appEnum";
 import { isAuth } from "@2dmapv2/onMap/directives";
 
-import { useDictStoreWithOut } from "@/store/modules/dict";
+import dayjs from "dayjs";
+import "dayjs/locale/zh-cn";
 
 initColorConfig();
 
 const initializationDataScreen = async () => {
+  dayjs.locale("zh-cn");
   const localeStore = useLocaleStoreWithOut();
   console.warn("localeStore.getLocale", localeStore.getLocale); // 打印基于i18n的国际化信息, 便于后续debug
   localeStore.initLocale();
@@ -42,11 +44,6 @@ const initializationDataScreen = async () => {
   console.warn("userStore.getUserInfo", userInfo); // 打印用户信息, 便于后续debug
   if (userInfo.user === undefined) await userStore.logout(true);
 
-  // 字典值打印
-  const dictStore = useDictStoreWithOut();
-  await dictStore.setDictMap();
-  console.warn("dictStore.dictMap", dictStore.dictMap);
-
   // 创建Vue虚拟Dom实例
   const app = createApp(App);
 
@@ -56,28 +53,37 @@ const initializationDataScreen = async () => {
   app.use(Antd);
   setTimeout(() => clearObsoleteStorage(), 16);
 
-  // 设置自定义指令 v-auth
-  app.directive("auth", { mounted: isAuth }); // v-auth
-  setupLoadingDirective(app); // v-loading
+  // 设置指令
+  setupLoadingDirective(app);
+  // setupPermissionDirective(app);
 
-  // 权限
+  // 设置自定义指令 v-auth
+  app.directive("auth", { mounted: isAuth });
+
+  // 检查是否有访问大屏的权限点
   const permissionStore = usePermissionStoreWithOut();
   permissionStore.changePermissionCode(userInfo.permissions); // 将缓存中的userInfo下的permission数组置入permissionStore
   const appStore = useAppStore();
   appStore.setProjectConfig({ permissionMode: PermissionModeEnum.BACK }); // 设置全局权限校验模式(API用)
+  const { hasPermission } = usePermission(); // 获取权限校验API
+  if (!hasPermission("aimp:wharf:overview")) {
+    alert("您没有访问大屏的权限!");
+    return;
+  }
+  console.warn("存在权限点 aimp:wharf:overview 可以访问大屏!");
 
   app.mount("#app");
 };
 
 initializationDataScreen();
 
-// // 测试权限点
-// const { hasPermission } = usePermission();
-// if (!hasPermission("ecs-interface:rmg-setting")) {
-//   alert("没rmg设置权限(ecs-interface:rmg-setting)!");
-// }
+// import * as historyReplay from "@2dmapv2/onMap/Header/HistoryReplay/index";
+// window["HistoryReplay"] = historyReplay;
+// window.historyReplay.subHistoryReplay("2025-04-01 14:29:29", "2025-04-01 14:33:00");
+// window.historyReplay.subHistoryReplay("2025-04-07 15:08:00", "2025-04-07 15:40:00");
+// window.historyReplay.subHistoryReplay("2025-04-07 15:08:00", "2025-04-07 15:12:00");
 
-// // 打印全局参数文件输入
+// 打印一下配置
 // const el = document.createElement("pre");
 // el.innerHTML = JSON.stringify(window["__PRODUCTION__YUDAO_ADMIN__CONF__"], null, 2);
 // document.body.appendChild(el);

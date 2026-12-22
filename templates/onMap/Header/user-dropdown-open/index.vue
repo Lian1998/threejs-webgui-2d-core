@@ -4,15 +4,19 @@ import { Avatar, Dropdown, Menu } from "ant-design-vue";
 import { UserOutlined } from "@ant-design/icons-vue";
 import type { MenuInfo } from "ant-design-vue/lib/menu/src/interface";
 import { computed } from "vue";
-import { useUserStoreWithOut } from "@/store/modules/user";
+import { useUserStore } from "@/store/modules/user";
 import { useI18n } from "@/hooks/web/useI18n";
 import headerImg from "@/assets/images/header.jpg";
-import MenuItem from "./DropMenuItem.vue";
+import { createAsyncComponent } from "@/utils/factory/createAsyncComponent";
+
+defineOptions({ name: "UserDropdownOpen" });
 
 type MenuEvent = "profile" | "logout" | "doc" | "lock";
 
+const MenuItem = createAsyncComponent(() => import("./DropMenuItem.vue"));
+
 const { t } = useI18n();
-const userStore = useUserStoreWithOut();
+const userStore = useUserStore();
 
 const getUserInfo = computed(() => {
   const { nickname = "", avatar } = userStore.getUserInfo.user || {};
@@ -43,7 +47,7 @@ function handleMenuClick(e: MenuInfo) {
 <template>
   <Dropdown placement="bottomLeft" :overlay-class-name="'user-dropdown-overlay'">
     <span>
-      <Avatar :src="getUserInfo.avatar" size="small">
+      <Avatar size="small" :src="getUserInfo.avatar">
         <template #icon>
           <UserOutlined />
         </template>

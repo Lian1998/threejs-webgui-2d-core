@@ -20,7 +20,7 @@ export const isAuth = (el: Element, binding: any) => {
 
 /**
  * Auth权限点组合条件判断: 假设数组传入的第一个字符串为组合条件, 其余元素为权限点
- * @param configArray 传入的字符串数组, 第一个元素为 || 或 &&
+ * @param configArray 传入的字符串数组
  * @returns 是否通过权限校验
  */
 export const conbinedAuthJudgement = (configArray: string[]): boolean => {

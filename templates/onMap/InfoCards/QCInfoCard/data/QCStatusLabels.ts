@@ -30,17 +30,17 @@ export const QCStatusLabels = ref<BaseStatusLabelItem[]>([
       on: `${IMAGE_BASE_SRC}current_auto.png`,
     },
     subject: "MtWorkMode",
-    description: "Auto自动模式",
+    description: "AUTOMATIC 自动模式",
     description_i18n: "",
   },
   {
     src: `${IMAGE_BASE_SRC}current_manual_gray.png`,
     status: {
-      on: `${IMAGE_BASE_SRC}current_manual.png`,
-      off: `${IMAGE_BASE_SRC}current_manual_gray.png`,
+      on: `${IMAGE_BASE_SRC}current_manual.png`, // 本地
+      off: `${IMAGE_BASE_SRC}current_manual_gray.png`, // 自动
     },
     subject: "MtWorkMode",
-    description: "MANUAL手动模式",
+    description: "MANUAL 手动模式",
     description_i18n: "",
   },
 
@@ -84,7 +84,7 @@ export const QCStatusLabels = ref<BaseStatusLabelItem[]>([
       on: `${IMAGE_BASE_SRC}emergency_stop.png`,
       off: `${IMAGE_BASE_SRC}emergency_stop_gray.png`,
     },
-    subject: "E-STOP",
+    subject: "EmergencyStop",
     description: "紧停状态",
     description_i18n: "",
   },
@@ -98,7 +98,7 @@ export const QCStatusLabels = ref<BaseStatusLabelItem[]>([
       ERROR: `${IMAGE_BASE_SRC}ecs_error_orange.png`,
       FAULT: `${IMAGE_BASE_SRC}ecs_error_red.png`,
     },
-    subject: "Fault",
+    subject: "TechnicalStatus",
     description: "ECS故障",
     description_i18n: "",
   },
@@ -134,12 +134,12 @@ export const QCStatusLabels = ref<BaseStatusLabelItem[]>([
   {
     src: `${IMAGE_BASE_SRC}Nren.png`,
     status: {
-      off: `${IMAGE_BASE_SRC}Nren.png`,
+      off: `${IMAGE_BASE_SRC}Nren_gray.png`,
       on: `${IMAGE_BASE_SRC}Nren.png`,
     },
-    subject: "???",
+    subject: "LasherManMode",
     description: "N人模式",
     description_i18n: "",
-    tipValue: 0,
+    value: 0,
   },
 ]);

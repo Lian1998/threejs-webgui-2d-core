@@ -15,6 +15,10 @@ html {
   ::-webkit-scrollbar-track {
     background-color: #cccccc;
   }
+
+  body {
+    overflow: hidden;
+  }
 }
 
 #gui-container {
@@ -22,20 +26,28 @@ html {
   user-select: none;
 
   width: 100%;
-  height: 100vh;
+  height: 100%;
   overflow: hidden;
+  position: absolute;
 
   #gui-mask {
-    display: none;
     width: 100%;
     height: 100%;
     background-color: rgba(0, 0, 0, 0.7);
     position: absolute;
-    z-index: 998;
+    z-index: 99998;
+    display: none;
   }
 
   #gui-mask.active {
     display: block;
+  }
+
+  #on-gui-mask {
+    z-index: 99999 !important;
+    left: 50% !important;
+    top: 50% !important;
+    transform: translateX(-50%) translateY(-50%);
   }
 
   #gui-background {
@@ -69,17 +81,16 @@ html {
   }
 
   #gui-header {
-    position: absolute;
-    top: 0;
     transform: translateY(0%);
     transition: transform 0.3s;
   }
 
   #gui-mode-switch {
     position: absolute;
-    top: 110px;
-    left: 20px;
+    top: 90px;
+    left: 40px;
     transition: left 0.3s;
+    transform: scale(1.2);
 
     .ant-switch {
       background-color: var(--ui-font);
@@ -108,13 +119,15 @@ html {
   #gui-footer {
     position: absolute;
     bottom: 0;
+    width: 100%;
     transition: transform 0.3s;
+    z-index: 1000;
   }
 
   #gui-sider-left {
     pointer-events: none;
     width: 30%;
-    height: calc(100% - 90px);
+    height: calc(100% - 70px);
     position: absolute;
     bottom: 0;
     left: 0;
@@ -125,7 +138,7 @@ html {
   #gui-sider-right {
     pointer-events: none;
     width: 30%;
-    height: calc(100% - 90px);
+    height: calc(100% - 70px);
     position: absolute;
     bottom: 0;
     right: 0;
@@ -142,7 +155,7 @@ html {
   }
 
   #gui-mode-switch {
-    left: calc(30% + 10px);
+    left: calc(500px + 5px); // #gui-sider-left
   }
 
   #gui-functional-controls {
@@ -167,5 +180,17 @@ html {
 
   #gui-sider-right {
     transform: translateX(0%);
+  }
+}
+
+#gui-container[mode="0"] {
+  #gui-sider-right {
+    transform: translateX(0%);
+
+    .sider-components {
+      .sider-copmonents-control {
+        opacity: 1;
+      }
+    }
   }
 }

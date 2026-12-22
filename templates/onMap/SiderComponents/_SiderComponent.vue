@@ -1,7 +1,7 @@
 <template>
   <div ref="domRef" class="sider-components">
     <div class="sider-copmonents-control" @click="toogleSiderComponent">
-      <SvgIcon size="25" name="mapui-siderleft" />
+      <SvgIcon size="25" :name="props.siderComponentIconName" />
     </div>
     <slot v-if="slots.title" name="title"></slot>
     <slot v-if="slots.content" name="content"></slot>
@@ -10,9 +10,12 @@
 
 <script setup lang="ts">
 import { ref } from "vue";
-import SvgIcon from "@/components/Icon/src/SvgIcon.vue";
+import { SvgIcon } from "@/components/Icon";
 
 const slots = defineSlots();
+const props = defineProps({
+  siderComponentIconName: { default: "mapui-siderleft" },
+});
 
 const domRef = ref(undefined);
 
@@ -24,6 +27,16 @@ const toogleSiderComponent = () => {
 </script>
 
 <style lang="scss">
+// 补丁
+#gui-container {
+  .sider-components {
+    background-color: #07305def !important;
+  }
+  .sider-copmonents-control {
+    z-index: 301 !important;
+  }
+}
+
 #gui-container {
   .sider-components {
     pointer-events: auto;

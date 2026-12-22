@@ -5,13 +5,14 @@ export const IGVStatusLabels = ref<BaseStatusLabelItem[]>([
   {
     src: `${IMAGE_BASE_SRC}very_low_energy.png`,
     status: {
-      fullEnergy: `${IMAGE_BASE_SRC}full_energy.png`,
-      fullEnergyCharging: `${IMAGE_BASE_SRC}full_charge_energy.png`,
-      normalEnergy: `${IMAGE_BASE_SRC}normal_energy.png`,
-      normalEnergyCharging: `${IMAGE_BASE_SRC}normal_charge_energy.png`,
-      lowEnergy: `${IMAGE_BASE_SRC}low_energy.png`,
-      lowEnergyCharging: `${IMAGE_BASE_SRC}low_charge_energy.png`,
       off: `${IMAGE_BASE_SRC}very_low_energy.png`,
+      full: `${IMAGE_BASE_SRC}full_energy.png`,
+      fullCharging: `${IMAGE_BASE_SRC}full_charge_energy.png`,
+      normal: `${IMAGE_BASE_SRC}normal_energy.png`,
+      normalCharging: `${IMAGE_BASE_SRC}normal_charge_energy.png`,
+      low: `${IMAGE_BASE_SRC}low_energy.png`,
+      lowCharging: `${IMAGE_BASE_SRC}low_charge_energy.png`,
+      verylow: `${IMAGE_BASE_SRC}very_low_energy.png`,
       verylowCharging: `${IMAGE_BASE_SRC}very_low_charge_energy.png`,
     },
     subject: "EnergyPercent",
@@ -32,7 +33,7 @@ export const IGVStatusLabels = ref<BaseStatusLabelItem[]>([
     description_i18n: "",
   },
 
-  // 控制状态
+  // 控制断开
   {
     src: `${IMAGE_BASE_SRC}control_off_gray.png`,
     status: {
@@ -40,7 +41,7 @@ export const IGVStatusLabels = ref<BaseStatusLabelItem[]>([
       on: `${IMAGE_BASE_SRC}control_off.png`,
     },
     subject: "Control_Mode",
-    description: "控制状态",
+    description: "控制断开",
     description_i18n: "",
   },
 
@@ -52,7 +53,7 @@ export const IGVStatusLabels = ref<BaseStatusLabelItem[]>([
       on: `${IMAGE_BASE_SRC}control_local.png`,
     },
     subject: "ControlMode",
-    description: "Local本地控制",
+    description: "Local 本地控制",
     description_i18n: "",
   },
   {
@@ -62,7 +63,7 @@ export const IGVStatusLabels = ref<BaseStatusLabelItem[]>([
       on: `${IMAGE_BASE_SRC}current_auto.png`,
     },
     subject: "ControlMode",
-    description: "Auto自动模式",
+    description: "Auto 自动模式",
     description_i18n: "",
   },
   {
@@ -72,7 +73,7 @@ export const IGVStatusLabels = ref<BaseStatusLabelItem[]>([
       on: `${IMAGE_BASE_SRC}current_manual.png`, // 本地
     },
     subject: "ControlMode",
-    description: "Remote远程模式",
+    description: "Remote 远程模式",
     description_i18n: "",
   },
 
@@ -146,7 +147,7 @@ export const IGVStatusLabels = ref<BaseStatusLabelItem[]>([
       on: `${IMAGE_BASE_SRC}timeout.png`,
     },
     subject: "ALARM",
-    description: "告警状态",
+    description: "任务应答超时",
     description_i18n: "",
   },
 ]);

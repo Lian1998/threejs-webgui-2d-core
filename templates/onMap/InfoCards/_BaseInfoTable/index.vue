@@ -50,14 +50,9 @@
 </template>
 
 <script setup lang="ts">
-import "./index.scss";
-
-import { computed } from "vue";
-import { useAttrs } from "vue";
-import SvgIcon from "@/components/Icon/src/SvgIcon.vue";
+import { computed, Ref, useAttrs } from "vue";
+import { SvgIcon } from "@/components/Icon";
 import { copy } from "./";
-
-import { Tooltip as ATooltip } from "ant-design-vue";
 
 defineOptions({ name: "BaseInfoTable" });
 
@@ -92,3 +87,62 @@ const calculateCopyButtonShow = computed(() => (_isColumnCopyable: boolean, _val
   return false;
 });
 </script>
+
+<style scoped lang="scss">
+.gui-infocard {
+  .base-info-table-container {
+    .row {
+      display: flex;
+      justify-content: left;
+      flex-direction: column;
+    }
+  }
+}
+
+.gui-infocard {
+  .base-info-table-container {
+    .column {
+      width: 100%;
+      display: flex;
+
+      .column-title {
+        font-weight: bold;
+      }
+
+      .column-values {
+        display: flex;
+        align-items: center;
+        flex-grow: 1;
+
+        .column-value {
+          display: flex;
+
+          .wrapper {
+            display: flex;
+            align-items: center;
+
+            span {
+              word-break: break-all;
+              text-overflow: ellipsis;
+              display: -webkit-box;
+              -webkit-box-orient: vertical;
+              -webkit-line-clamp: 1; // 超出几行省略
+              overflow: hidden;
+            }
+          }
+        }
+      }
+    }
+
+    .column.table-title-column {
+      font-weight: bold;
+      .column-value {
+        font-weight: bold;
+      }
+    }
+  }
+}
+.task-id-link {
+  cursor: pointer;
+}
+</style>

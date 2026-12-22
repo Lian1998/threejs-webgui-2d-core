@@ -54,24 +54,29 @@ export const resetBaseInfoTable = (tableList: BaseInfoTableItem[]) => {
 };
 
 /**
- * 初始化状态栏
+ * 初始化 状态栏
  * @param statusLabels { BaseStatusLabelItem[] } 状态栏数据数组
  */
 export const resetBaseStatusLabel = (baseStatusLabelItems: BaseStatusLabelItem[]) => {
   baseStatusLabelItems.forEach((baseStatusLabelItem) => {
     baseStatusLabelItem.src = baseStatusLabelItem.status.off; // 将图标换为灰色的
-    baseStatusLabelItem.currentStatus = "off";
+    baseStatusLabelItem.statusStr = "off";
+
+    // 归为 actived 选项
+    if (baseStatusLabelItem.actived !== undefined) {
+      baseStatusLabelItem.actived = false;
+    }
   });
 };
 
 /**
  * 设置状态栏状态
  * @param baseStatusLabelItem
- * @param currentStatusing
+ * @param statusString
  */
-export const setBaseStatusLabelStatus = (baseStatusLabelItem: BaseStatusLabelItem, currentStatus: string) => {
-  baseStatusLabelItem.src = baseStatusLabelItem.status[currentStatus];
-  baseStatusLabelItem.currentStatus = currentStatus;
+export const setBaseStatusLabelStatus = (baseStatusLabelItem: BaseStatusLabelItem, statusStr: string) => {
+  baseStatusLabelItem.src = baseStatusLabelItem.status[statusStr];
+  baseStatusLabelItem.statusStr = statusStr;
 };
 
 /**

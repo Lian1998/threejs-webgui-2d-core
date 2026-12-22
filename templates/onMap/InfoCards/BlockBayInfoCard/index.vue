@@ -1,68 +1,75 @@
 <template>
-  <div class="block-bay-info-card" ref="infoCardRef">
-    <div class="svg-containers" ref="svgContainerRef"> </div>
+  <div class="block-bay-info-card">
+    <!-- 集装箱dom层 -->
+    <div class="viewport" ref="viewportRef">
+      <SvgIcon size="20" class="svg-fullscreen" name="mapui-fullscreen" @click="toggleFullScreen" />
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
+// 层数
+// 5
+// 4
+// 3
+// 2
+// 1
+// 空 01 02 03 04 05 06 07 08 09 10 11 号码
+
+import { onMounted, ref } from "vue";
 import "./index.scss";
+import { SvgIcon } from "@/components/Icon";
+import { socketioSubModule_infocard_container as socketioHelper } from "@2dmapv2/data/initWebSocketData";
+import type { BayYardUnit } from "./index.ts";
+// import testData from "./test.data.json";
+import { GenerateContainerRenderer, type ContainerRenderer } from "./renderer/ContainerRenderer.ts";
 
-import type { Ref } from "vue";
-import { ref } from "vue";
-import { onMounted } from "vue";
+const toggleFullScreen = () => {
+  if (!viewportRef.value) return;
+  if (document.fullscreenElement === viewportRef.value) document.exitFullscreen();
+  else viewportRef.value.requestFullscreen();
+};
 
-import { initializeSvgPack } from "./svg/index";
+const viewportRef = ref<HTMLDivElement>(undefined);
+let containerRenderer: ContainerRenderer = undefined;
 
-import { BayMap, BlockMap } from "@2dmapv2/data/index";
+// 在Vue的组件初始化钩子中初始化DOM元素
+onMounted(() => {
+  if (viewportRef.value) {
+    containerRenderer = GenerateContainerRenderer();
+    containerRenderer.initialize_containers(viewportRef.value);
+  }
+});
 
-import { socketioSubModule_infocard_yc as socketioHelper } from "@2dmapv2/data/initWebSocketData";
-
-const idRef = ref();
-const infoCardRef = ref(undefined);
-const settingCardRef = ref(undefined);
-
-onMounted(() => {});
-
-const packs: { key: string; dom: HTMLDivElement; pack: ReturnType<typeof initializeSvgPack> }[] = [];
-const subjections = [];
+let yardId: string = "";
+let bayId: string = "";
 
 defineExpose({
-  onOpenInfoCard: (bayItem: MapTypeV<typeof BayMap>) => {
-    const key = `YARD-${bayItem.block_deviceAlias}_${bayItem.deviceAlias}`;
-    if (packs.find((pack) => pack.key === key)) return; // 看看是否已经请求且生成过侧视图
-    const block_deviceAlias = bayItem.block_deviceAlias;
-    const columnNum = BlockMap.get(block_deviceAlias).laneMap.size - 2;
-
-    const dom = document.createElement("div");
-    svgContainerRef.value.appendChild(dom);
-    const svgPack = initializeSvgPack(dom, { columnNum: columnNum, key: key });
-    svgPack.draw.viewbox(0, 0, svgPack.canvasSize.width, svgPack.canvasSize.height);
-    svgPack.draw.attr({ style: "width: auto; height: 300px;" });
-    packs.push({ key, dom, pack: svgPack });
-
-    if (packs.length > 1) infoCardRef.value.style.height = "600px";
+  onOpenInfoCard: (data: any) => {
+    yardId = data.yardId;
+    bayId = data.bayId;
+    if (containerRenderer) containerRenderer.reset_containers();
+    initialization();
   },
   onCloseInfoCard: () => {
-    for (let i = 0; i < packs.length; i++) {
-      const { dom, pack } = packs[i];
-      pack.draw.remove();
-      svgContainerRef.value.removeChild(dom);
-    }
-    packs.length = 0;
+    if (containerRenderer) containerRenderer.reset_containers();
     socketioHelper.dispose();
-
-    infoCardRef.value.style.height = "unset";
   },
   setTitle: () => {
-    return `堆场贝侧视图`;
+    return `贝位详细信息 (堆场号: ${yardId}, 贝位号: ${bayId})`;
   },
 } as InfoCardDefaultSlot);
 
-// --------------------------------------------------------------------------------
-//
-// Javascript指针(VueSFC域) | 常量 | 页面指针 | Layout
-//
-// --------------------------------------------------------------------------------
+const initialization = () => {
+  if (!yardId || !bayId) return;
+  request_websocket();
+  // if (containerRenderer) containerRenderer.dataAdaptor_containers(testData as any as BayYardUnit);
+};
 
-const svgContainerRef = ref();
+const request_websocket = () => {
+  socketioHelper.registerListener<BayYardUnit>(`DF.BLOCK.${yardId}_${bayId}.BayYardUnit`, (itemValue) => {
+    if (containerRenderer) containerRenderer.dataAdaptor_containers(itemValue as any as BayYardUnit);
+  });
+  socketioHelper.subReal(undefined, `DF.BLOCK.${yardId}_${bayId}.BayYardUnit`);
+};
 </script>

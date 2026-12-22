@@ -9,7 +9,7 @@
 
 <script setup lang="ts">
 import "./index.scss";
-import SvgIcon from "@/components/Icon/src/SvgIcon.vue";
+import { SvgIcon } from "@/components/Icon";
 import { Tooltip } from "ant-design-vue";
 import { colorConfigurationRef } from "@2dmapv2/onMap/index";
 

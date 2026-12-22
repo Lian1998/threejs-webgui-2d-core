@@ -1,3 +1,5 @@
 import YCInfoCard from "./index.vue";
 
-export default YCInfoCard;
+export const CONTEXT = { ycId: undefined };
+
+export { YCInfoCard };

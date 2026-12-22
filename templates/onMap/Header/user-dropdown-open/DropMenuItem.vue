@@ -1,23 +1,27 @@
 <script lang="ts" setup>
 import { MenuItem } from "ant-design-vue";
-import { PoweroffOutlined, UserOutlined } from "@ant-design/icons-vue";
 import { computed, getCurrentInstance } from "vue";
 
+import { Icon } from "@/components/Icon";
+import { propTypes } from "@/utils/propTypes";
+
+defineOptions({ name: "DropdownMenuItem" });
+
 const props = defineProps({
-  key: String,
-  text: String,
-  icon: String,
+  // eslint-disable-next-line vue/no-reserved-props
+  key: propTypes.string,
+  text: propTypes.string,
+  icon: propTypes.string,
 });
 
 const instance = getCurrentInstance();
 const itemKey = computed(() => props.key || instance?.vnode?.props?.key);
-const iconComponent = computed(() => (props.icon === "ion:power-outline" ? PoweroffOutlined : UserOutlined));
 </script>
 
 <template>
   <MenuItem :key="itemKey">
     <span>
-      <component :is="iconComponent" />
+      <Icon :icon="icon" />
       <span>{{ text }}</span>
     </span>
   </MenuItem>

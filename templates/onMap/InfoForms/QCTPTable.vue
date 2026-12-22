@@ -1,11 +1,11 @@
 <template>
   <DynamicForm class="qctp-table" :tableHead="DATAHEAD" v-model:tableData="DATALIST">
-    <template v-slot:tableHeader>
+    <template v-slot:tableHeader="{ size }">
       <div class="search-box">
         <SvgIcon size="16" name="status-tables-filter" />
-        <div class="label">设备查找</div>
-        <a-input-search placeholder="请输入" style="width: 200px" @search="onSearch" />
-        <a-button class="refresh" type="primary" @click="onRefresh">刷新</a-button>
+        <div class="label">查找</div>
+        <a-input-search :size="size" placeholder="请输入名称" style="width: 200px" @search="onSearch" />
+        <a-button :size="size" class="refresh" type="primary" @click="onRefresh">刷新</a-button>
       </div>
     </template>
     <template v-slot:headerCell="{ title, column }">
@@ -25,7 +25,8 @@
       </template>
       <template v-if="column.dataIndex === 'options'">
         <div class="options-cell">
-          <span @click="click1(record)">调度{{ record.enabled === "NO" ? "启用" : "禁用" }}</span>
+          <span v-show="record.enabled === 'NO'" @click="click1(record)">调度启用</span>
+          <span v-show="record.enabled === 'YES'" @click="click2(record)">调度禁用</span>
         </div>
       </template>
     </template>
@@ -38,7 +39,7 @@ import { message } from "ant-design-vue";
 import { TableColumnsType } from "ant-design-vue";
 import { Ref, ref } from "vue";
 import { axiosInstance } from "@2dmapv2/data/initRestfulData";
-import SvgIcon from "@/components/Icon/src/SvgIcon.vue";
+import { SvgIcon } from "@/components/Icon";
 
 const DATALIST: Ref<
   {
@@ -68,6 +69,14 @@ const DATAHEAD: Ref<TableColumnsType> = ref<TableColumnsType>([
     dataIndex: "enabled",
     key: "enabled",
     width: 10,
+    filters: [
+      { text: "YES", value: "YES" },
+      { text: "NO", value: "NO" },
+    ],
+    onFilter: (value, record) => {
+      if (record["enabled"] === value) return true;
+      return false;
+    },
   },
   {
     title: "操作",
@@ -76,6 +85,12 @@ const DATAHEAD: Ref<TableColumnsType> = ref<TableColumnsType>([
     width: 20,
   },
 ]);
+
+import { usePermission } from "@/hooks/web/usePermission";
+const { hasPermission } = usePermission(); // 获取权限校验API
+if (!hasPermission("aimp:set:qctp:status")) {
+  DATAHEAD.value.splice(DATAHEAD.value.length - 1, 1);
+}
 
 defineExpose({
   onOpenInfoCard: (data: any) => {
@@ -103,23 +118,14 @@ const onSearch = (searchValue: string) => {
     initialization();
     return;
   }
-  getItem(searchValue)
-    .then((response) => {
-      if (response) {
-        DATALIST.value.length = 0;
-        if (Array.isArray(response)) {
-          response.forEach((item) => {
-            item.type = "QCTP";
-            DATALIST.value.push(item);
-          });
-        }
-      } else {
-        message.error("查询失败");
-      }
-    })
-    .catch((err) => {
-      message.error("查询失败");
+  DATALIST.value.length = 0;
+  getItem(searchValue).then((response) => {
+    if (!Array.isArray(response)) return;
+    response.forEach((item) => {
+      item.type = "QCTP";
+      DATALIST.value.push(item);
     });
+  });
 };
 
 const onRefresh = () => {
@@ -127,23 +133,14 @@ const onRefresh = () => {
 };
 
 const initialization = () => {
-  getList()
-    .then((response) => {
-      if (response) {
-        DATALIST.value = [];
-        if (Array.isArray(response)) {
-          response.forEach((item) => {
-            item["type"] = "QCTP";
-            DATALIST.value.push(item);
-          });
-        }
-      } else {
-        message.error("获取数据失败");
-      }
-    })
-    .catch((err) => {
-      message.error("获取数据失败");
+  DATALIST.value.length = 0;
+  getList().then((response) => {
+    if (!Array.isArray(response)) return;
+    response.forEach((item) => {
+      item.type = "QCTP";
+      DATALIST.value.push(item);
     });
+  });
 };
 
 // ================================================================
@@ -164,19 +161,29 @@ const click1 = (record) => {
   setEnable({
     qcId: qcId,
     line: line,
-    enable: record.enable === "YES" ? "1" : "0",
-  })
-    .then((response) => {
-      if (response) {
-        message.success(record.enable === "YES" ? "已成功设置调度可用" : "已成功设置调度不可用");
-        initialization(); // 重新请求一下表格
-      } else {
-        message.error("设置调度失败");
-      }
-    })
-    .catch((err) => {
-      message.error("设置调度失败");
-    });
+    enable: "1",
+  }).then((response) => {
+    if (response) {
+      message.success("已成功设置调度可用");
+      initialization(); // 重新请求一下表格
+    }
+  });
+};
+
+const click2 = (record) => {
+  const splited = record.location.split(".");
+  const qcId = splited[1];
+  const line = splited[2].toLowerCase();
+  setEnable({
+    qcId: qcId,
+    line: line,
+    enable: "0",
+  }).then((response) => {
+    if (response) {
+      message.success("已成功设置调度不可用");
+      initialization(); // 重新请求一下表格
+    }
+  });
 };
 </script>
 
