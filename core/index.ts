@@ -1,4 +1,5 @@
-export * from "./Viewer2D";
+export * from "./Viewer";
+export { Viewer as Viewer2D, type ViewerOptions as Viewer2DOptions } from "./Viewer";
 export * from "./contracts/";
 export * from "./coordinates/";
 export * from "./viewport/";

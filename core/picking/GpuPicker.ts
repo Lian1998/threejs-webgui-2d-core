@@ -3,7 +3,7 @@ import type { PickQuery, PickResult, RenderFeature, Vec2 } from "../contracts/";
 import { BatchManager, comparePaint } from "../batches/";
 import type { LayerManager } from "../layers/";
 import type { PrimitiveRegistry } from "../primitives/";
-import type { Viewport2D } from "../viewport/";
+import type { Viewport } from "../viewport/";
 
 interface QueryFrame {
   features: RenderFeature[];
@@ -50,7 +50,7 @@ export class GpuPicker {
   };
   constructor(
     private renderer: THREE.WebGLRenderer,
-    private viewport: Viewport2D,
+    private viewport: Viewport,
     private batches: BatchManager,
     private registry: PrimitiveRegistry,
     private layers: LayerManager,
@@ -149,10 +149,15 @@ export class GpuPicker {
       if (!feature.pickable || feature.opacity < feature.hit.alphaThreshold) return false;
       const bounds = this.batches.bounds(feature, scale);
       if (!Number.isFinite(bounds[0][0])) return false;
-      const a = this.viewport.worldToScreen(bounds[0]),
-        b = this.viewport.worldToScreen(bounds[1]);
-      const dx = Math.max(Math.min(a[0], b[0]) - screen[0], 0, screen[0] - Math.max(a[0], b[0]));
-      const dy = Math.max(Math.min(a[1], b[1]) - screen[1], 0, screen[1] - Math.max(a[1], b[1]));
+      // 地图旋转后, 两个对角点不一定是屏幕上的极值. 投影四角, 并计入部件的实际高度.
+      const [[x0, y0], [x1, y1]] = bounds;
+      const height = feature.matrix.elements[13];
+      const a = this.viewport.worldToScreen([x0, y0], height);
+      const b = this.viewport.worldToScreen([x0, y1], height);
+      const c = this.viewport.worldToScreen([x1, y0], height);
+      const d = this.viewport.worldToScreen([x1, y1], height);
+      const dx = Math.max(Math.min(a[0], b[0], c[0], d[0]) - screen[0], 0, screen[0] - Math.max(a[0], b[0], c[0], d[0]));
+      const dy = Math.max(Math.min(a[1], b[1], c[1], d[1]) - screen[1], 0, screen[1] - Math.max(a[1], b[1], c[1], d[1]));
       return Math.hypot(dx, dy) <= feature.hit.tolerancePx + 1;
     });
     if (!features.length) return;

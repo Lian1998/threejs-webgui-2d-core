@@ -1,2 +1,3 @@
-export * from "./OrthographicCameraAdapter";
-export * from "./Viewport2D";
+export * from "./Viewport";
+export * from "./MapControls";
+export { Viewport as Viewport2D } from "./Viewport";

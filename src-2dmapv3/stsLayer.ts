@@ -1,11 +1,11 @@
 import tinycolor from "tinycolor2";
-import type { Viewer2D } from "@core/index";
+import type { Viewer } from "@core/index";
 import { STSMap } from "@/data";
 import { colorPalette } from "@/themes/ColorPaletteManager";
 import { fromLegacyXZ } from "./coordinates";
 import { MAP_FONT } from "./mapLabels";
 
-export function addSTSs(viewer: Viewer2D): void {
+export function addSTSs(viewer: Viewer): void {
   const layer = viewer.layers.add({ id: "sts", order: 10 });
   const tint = tinycolor(colorPalette.get("VARS.DEVICE_STATUS.NORMAL")).toHexString();
   const trolleyTint = tinycolor(tint).darken(20).toHexString();

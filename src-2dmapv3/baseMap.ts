@@ -1,7 +1,7 @@
 import axios from "axios";
 import earcut from "earcut";
 import type { FeatureCollection, LineString } from "geojson";
-import type { ColorInput, LineDash, LineOptions, PolygonRings, Vec2, Viewer2D } from "@core/index";
+import type { ColorInput, LineDash, LineOptions, PolygonRings, Vec2, Viewer } from "@core/index";
 import type { DebugInspectable } from "@core/dev/gui/DebugRegistry";
 import { DebugField } from "@core/dev/gui/metadata";
 import { fromLegacyXZ } from "./coordinates";
@@ -9,7 +9,7 @@ import { fromLegacyXZ } from "./coordinates";
 // 多页面构建也会定义框架调试开关. 和 v2 一样, 只在开发环境挂载底图面板和描边.
 const debugBaseMap = import.meta.env.DEV && __WEBGUI_DEBUG__;
 
-export async function loadBaseMap(viewer: Viewer2D): Promise<void> {
+export async function loadBaseMap(viewer: Viewer): Promise<void> {
   const results = await Promise.all([
     addCoastline(viewer).catch((error) => console.error("[BaseMap] 01_coastline_and_buildings", error)),
     addRails(viewer).catch((error) => console.error("[BaseMap] 02_rails", error)),
@@ -41,7 +41,7 @@ async function fetchMapPaths(id: string): Promise<Vec2[][]> {
   return data.features.flatMap(({ geometry }) => (geometry?.type === "LineString" ? [geometry.coordinates.map(([x, y]) => fromLegacyXZ(x, -y))] : []));
 }
 
-async function addCoastline(viewer: Viewer2D): Promise<DebugInspectable[] | undefined> {
+async function addCoastline(viewer: Viewer): Promise<DebugInspectable[] | undefined> {
   const id = "01_coastline_and_buildings";
   const paths = await fetchMapPaths(id);
   if (viewer.disposed) return;
@@ -79,7 +79,7 @@ async function addCoastline(viewer: Viewer2D): Promise<DebugInspectable[] | unde
   return [{ debugId: id, label: id, target: new CoastlineDebug() }];
 }
 
-async function addRails(viewer: Viewer2D): Promise<DebugInspectable[] | undefined> {
+async function addRails(viewer: Viewer): Promise<DebugInspectable[] | undefined> {
   const id = "02_rails";
   const paths = await fetchMapPaths(id);
   if (viewer.disposed) return;
@@ -117,7 +117,7 @@ async function addRails(viewer: Viewer2D): Promise<DebugInspectable[] | undefine
   return [{ debugId: id, label: id, target: new RailsDebug() }];
 }
 
-async function addRoadEdges(viewer: Viewer2D): Promise<DebugInspectable[] | undefined> {
+async function addRoadEdges(viewer: Viewer): Promise<DebugInspectable[] | undefined> {
   const id = "05_road_edge";
   const paths = await fetchMapPaths(id);
   if (viewer.disposed) return;
@@ -155,7 +155,7 @@ async function addRoadEdges(viewer: Viewer2D): Promise<DebugInspectable[] | unde
   return [{ debugId: id, label: id, target: new RoadEdgesDebug() }];
 }
 
-async function addSolidRoadLanes(viewer: Viewer2D): Promise<DebugInspectable[] | undefined> {
+async function addSolidRoadLanes(viewer: Viewer): Promise<DebugInspectable[] | undefined> {
   const id = "05_road_lane_solid";
   const paths = await fetchMapPaths(id);
   if (viewer.disposed) return;
@@ -193,7 +193,7 @@ async function addSolidRoadLanes(viewer: Viewer2D): Promise<DebugInspectable[] |
   return [{ debugId: id, label: id, target: new SolidRoadLanesDebug() }];
 }
 
-async function addTempleBlock(viewer: Viewer2D): Promise<DebugInspectable[] | undefined> {
+async function addTempleBlock(viewer: Viewer): Promise<DebugInspectable[] | undefined> {
   const id = "temple_block";
   const paths = await fetchMapPaths(id);
   if (viewer.disposed) return;
@@ -265,7 +265,7 @@ async function addTempleBlock(viewer: Viewer2D): Promise<DebugInspectable[] | un
   return [{ debugId: id, label: id, target: new TempleBlockDebug() }];
 }
 
-async function addMarks(viewer: Viewer2D): Promise<DebugInspectable[] | undefined> {
+async function addMarks(viewer: Viewer): Promise<DebugInspectable[] | undefined> {
   const id = "07_marks";
   const paths = await fetchMapPaths(id);
   if (viewer.disposed) return;

@@ -1,12 +1,12 @@
 import tinycolor from "tinycolor2";
-import type { Viewer2D } from "@core/index";
+import type { Viewer } from "@core/index";
 import { AGVMap } from "@/data";
 import { coordinateTrans_cm } from "@/inMap/utils/coordinateTrans";
 import { colorPalette } from "@/themes/ColorPaletteManager";
 import { fromLegacyXZ } from "./coordinates";
 import { MAP_FONT } from "./mapLabels";
 
-export function addAGVs(viewer: Viewer2D): void {
+export function addAGVs(viewer: Viewer): void {
   const layer = viewer.layers.add({ id: "agv", order: 10 });
   const tint = tinycolor(colorPalette.get("VARS.DEVICE_STATUS.NORMAL")).toHexString();
 

@@ -1,4 +1,4 @@
-import { Viewer2D } from "@core/index";
+import { Viewer } from "@core/index";
 import { initRestfulData } from "@/data/initRestfulData";
 import { initWebSocketData } from "@/data/initWebSocketData";
 import type { StartMap } from "@/onMap";
@@ -14,7 +14,7 @@ import { addPredefinedAreas } from "./predefinedAreas";
 
 export const startMap: StartMap = (container) => {
   // v2 正交相机上下各 300 米, 初始缩放为 5, 对应可见高度 120 米.
-  const viewer = new Viewer2D({ container, scale: Math.max(1, container.clientHeight) / 120 });
+  const viewer = new Viewer({ container, scale: Math.max(1, container.clientHeight) / 120 });
 
   viewer.resources.fonts.register({ id: MAP_FONT, family: "Noto Sans SC", url: "/fonts/NotoSansSC-demo.woff2" });
 

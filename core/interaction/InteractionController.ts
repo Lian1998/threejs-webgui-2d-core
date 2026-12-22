@@ -2,7 +2,7 @@ import type { PickQuery, PickResult, PrimitiveHandle, Vec2 } from "../contracts"
 import type { PrimitiveRegistry } from "../primitives/PrimitiveRegistry";
 import type { BasePrimitive } from "../primitives/PrimitiveHandle";
 import type { LayerManager } from "../layers/LayerManager";
-import type { Viewport2D } from "../viewport/Viewport2D";
+import type { Viewport } from "../viewport/Viewport";
 import type { FrameScheduler } from "../scheduler/FrameScheduler";
 
 export interface InteractionPicker {
@@ -12,7 +12,7 @@ export interface InteractionPicker {
 export interface InteractionOptions {
   registry: PrimitiveRegistry;
   layers: LayerManager;
-  viewport: Viewport2D;
+  viewport: Viewport;
   scheduler: FrameScheduler;
   picker: InteractionPicker;
   hover?: boolean;
@@ -109,6 +109,13 @@ export class InteractionController {
     this.cleanups.push(options.registry.onRemoved(() => this.revalidate()));
     this.cleanups.push(options.layers.onChange(() => this.revalidate()));
     this.cleanups.push(options.viewport.onChange(() => this.revalidate()));
+    // 业务端聚焦过程中开始手动导航, 立即交还相机控制权.
+    const controls = options.viewport.controls;
+    if (controls) {
+      const cancelFocus = () => this.focusCleanup?.();
+      controls.addEventListener("start", cancelFocus);
+      this.cleanups.push(() => controls.removeEventListener("start", cancelFocus));
+    }
   }
 
   get hovered(): PickResult | undefined {
@@ -215,12 +222,19 @@ export class InteractionController {
       handle = [...preferred].sort((a, b) => this.comparePaint(b, a))[0];
     }
     if (!this.eligible(handle)) return false;
+    this.focusCleanup?.();
     this.setSelection(this.programmaticHit(handle!));
     if (options.focus) this.focus(handle!, target, options);
     return true;
   }
 
+  /** 对应旧地图的 selectAndFocus. 选中设备或图元后, 以其包围盒中心为目标平滑移动. */
+  selectAndFocus(target: SelectionTarget, options: Omit<SelectionOptions, "focus"> = {}): boolean {
+    return this.select(target, { durationMs: 500, ...options, focus: true });
+  }
+
   clearSelection(): void {
+    this.focusCleanup?.();
     if (!this.disposed) this.setSelection(undefined);
   }
 
@@ -325,6 +339,7 @@ export class InteractionController {
       return;
     }
     try {
+      this.focusCleanup?.();
       const hit = this.options.picker.pickAt(screen, this.query);
       this.setSelection(hit, event);
       const key = selectionKey(hit, this.options.selectionMode),
@@ -348,7 +363,7 @@ export class InteractionController {
       partId: options.partId,
       layerId: options.layer,
       world,
-      screen: this.options.viewport.worldToScreen(world),
+      screen: this.options.viewport.worldToScreen(world, matrix[13]),
     };
   }
   private comparePaint(a: BasePrimitive<any>, b: BasePrimitive<any>): number {
@@ -392,7 +407,6 @@ export class InteractionController {
     }
   }
   private focus(handle: BasePrimitive<any>, target: SelectionTarget, options: SelectionOptions): void {
-    this.focusCleanup?.();
     const handles = "ownerId" in target ? this.options.registry.findByOwner(target.ownerId).filter((value) => this.eligible(value)) : [handle];
     const bounds = handles.map(
       (value) =>
@@ -408,13 +422,12 @@ export class InteractionController {
     const min: Vec2 = [Math.min(...bounds.map((value) => value[0][0])), Math.min(...bounds.map((value) => value[0][1]))];
     const max: Vec2 = [Math.max(...bounds.map((value) => value[1][0])), Math.max(...bounds.map((value) => value[1][1]))];
     const start = this.options.viewport.state;
-    if (options.scale !== undefined) this.options.viewport.setView({ center: [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2], scale: options.scale });
-    else this.options.viewport.fitBounds([min, max]);
-    const destination = this.options.viewport.state;
+    const destination = this.options.viewport.viewForBounds([min, max], 24, options.scale);
     const duration = options.durationMs ?? 300;
-    if (!Number.isFinite(duration) || duration < 0) throw new Error("Focus duration must be non-negative");
-    if (!duration) return;
-    this.options.viewport.setView(start);
+    if (!duration) {
+      this.options.viewport.setView(destination);
+      return;
+    }
     const startMs = this.options.scheduler.now(),
       release = this.options.scheduler.acquireContinuous("focus");
     const unsubscribe = this.options.scheduler.onFrame((frame) => {

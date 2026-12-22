@@ -1,9 +1,9 @@
-import type { Vec2, Viewer2D } from "@core/index";
+import type { Vec2, Viewer } from "@core/index";
 import { PreDefBlockMap } from "@/data";
 import { fromLegacyXZ } from "./coordinates";
 import { MAP_FONT } from "./mapLabels";
 
-export function addPredefinedAreas(viewer: Viewer2D): void {
+export function addPredefinedAreas(viewer: Viewer): void {
   const layer = viewer.layers.add({ id: "predefinedAreas", order: 10 });
   for (const area of PreDefBlockMap.values()) {
     const { areaName, x, y, hl, hw } = area;

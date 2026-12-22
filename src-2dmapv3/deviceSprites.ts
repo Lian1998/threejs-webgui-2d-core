@@ -1,6 +1,6 @@
-import type { Viewer2D } from "@core/index";
+import type { Viewer } from "@core/index";
 
-export async function loadDeviceSprites(viewer: Viewer2D): Promise<void> {
+export async function loadDeviceSprites(viewer: Viewer): Promise<void> {
   const results = await Promise.allSettled([
     viewer.resources.sprites.register({ id: "AGV_Base", url: "/resource/sprites/AGV_Base.png" }),
     viewer.resources.sprites.register({ id: "AGV_Header", url: "/resource/sprites/AGV_Header.png" }),

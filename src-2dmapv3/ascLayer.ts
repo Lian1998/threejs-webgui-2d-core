@@ -1,11 +1,11 @@
 import tinycolor from "tinycolor2";
-import type { Viewer2D } from "@core/index";
+import type { Viewer } from "@core/index";
 import { ASCMap, YardMap } from "@/data";
 import { colorPalette } from "@/themes/ColorPaletteManager";
 import { fromLegacyXZ } from "./coordinates";
 import { MAP_FONT } from "./mapLabels";
 
-export function addASCs(viewer: Viewer2D): void {
+export function addASCs(viewer: Viewer): void {
   const layer = viewer.layers.add({ id: "asc", order: 10 });
   const tint = tinycolor(colorPalette.get("VARS.DEVICE_STATUS.NORMAL")).toHexString();
   const trolleyTint = tinycolor(tint).darken(20).toHexString();

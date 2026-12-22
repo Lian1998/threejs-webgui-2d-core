@@ -1,4 +1,4 @@
-import type { Viewer2D } from "../Viewer2D";
+import type { Viewer } from "../Viewer";
 import type { EntityView } from "../composition/EntityView";
 import type { LineHandle, MotionHandle, PolygonHandle, SpriteHandle, TextHandle, TransformTarget, Vec2 } from "../";
 
@@ -15,7 +15,7 @@ export class SimulatedDevice implements TransformTarget {
   private disposed = false;
 
   constructor(
-    readonly view: Viewer2D,
+    readonly view: Viewer,
     readonly id: string,
     position: Vec2,
     withLabel = true,
