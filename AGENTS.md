@@ -1,7 +1,8 @@
-# 目录结构
+# 目录结构 (vite多页面构建入口 `multi-pages`)
 1. template: `templates` 存放旧版业务端由 OpenLayers 实现业务的代码
 2. `v2`: 入口 `/index.html` -> 代码 `src` + 框架 `core/legacy`, v2实现主要是用于技术验证原型
 3. `v3`: 入口 `/2dmapv3.html` -> 代码`src-2dmapv3` + 框架 `core`, v3主要是在v2的功能基础上完成合批渲染, 提高性能表现
+   1. 源码导读 `documents/Refactor_2dmapv3_sourcecode`
 
 # 生成要求
 1. 注释和文档生成要易于理解, 对生僻的专业名词做解释, 涉及到着色器实现有网络文档可以直接贴到代码中
