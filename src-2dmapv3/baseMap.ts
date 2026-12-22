@@ -1,8 +1,13 @@
+import axios from "axios";
 import earcut from "earcut";
 import type { FeatureCollection, LineString } from "geojson";
-import type { LineDash, PolygonRings, Vec2, Viewer2D } from "@core/index";
-import type { BaseMapLayer } from "./baseMapDebug";
+import type { ColorInput, LineDash, LineOptions, PolygonRings, Vec2, Viewer2D } from "@core/index";
+import type { DebugInspectable } from "@core/dev/gui/DebugRegistry";
+import { DebugField } from "@core/dev/gui/metadata";
 import { fromLegacyXZ } from "./coordinates";
+
+// 多页面构建也会定义框架调试开关. 和 v2 一样, 只在开发环境挂载底图面板和描边.
+const debugBaseMap = import.meta.env.DEV && __WEBGUI_DEBUG__;
 
 export async function loadBaseMap(viewer: Viewer2D): Promise<void> {
   const results = await Promise.all([
@@ -14,26 +19,29 @@ export async function loadBaseMap(viewer: Viewer2D): Promise<void> {
     addMarks(viewer).catch((error) => console.error("[BaseMap] 07_marks", error)),
   ]);
 
-  if (__WEBGUI_DEBUG__ && !viewer.disposed) {
-    const { mountBaseMapDebug } = await import("./baseMapDebug");
-    if (!viewer.disposed)
-      mountBaseMapDebug(
-        viewer,
-        results.filter((layer): layer is BaseMapLayer => layer !== undefined),
-      );
-  }
+  if (!debugBaseMap || viewer.disposed) return;
+  // 按上面的图层顺序登记, 避免网络响应先后改变下拉列表的顺序.
+  const entries = results.flatMap((result) => result || []);
+  if (!entries.length) return;
+  const [{ DebugRegistry }, { DebugGUIManager }] = await Promise.all([import("@core/dev/gui/DebugRegistry"), import("@core/dev/gui/DebugGUIManager")]);
+  if (viewer.disposed) return;
+  const registry = new DebugRegistry();
+  for (const entry of entries) registry.register(entry);
+  const manager = new DebugGUIManager(registry, { title: "WebGUI 2D Debug" });
+  manager.gui.close();
+  viewer.onDispose(() => {
+    manager.destroy();
+    registry.dispose();
+  });
 }
 
-declare const __WEBGUI_DEBUG__: boolean;
-
 async function fetchMapPaths(id: string): Promise<Vec2[][]> {
-  const response = await fetch(`/mapshaper-qinzhou/${id}.json`);
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const data: FeatureCollection<LineString> = await response.json();
+  const { data } = await axios.get<FeatureCollection<LineString>>(`/mapshaper-qinzhou/${id}.json`);
+  // GeoJSON 的北向坐标对应旧地图的 -Z. 转到局部坐标后, 再由框架映射到 Three.js 的 XZ 平面.
   return data.features.flatMap(({ geometry }) => (geometry?.type === "LineString" ? [geometry.coordinates.map(([x, y]) => fromLegacyXZ(x, -y))] : []));
 }
 
-async function addCoastline(viewer: Viewer2D): Promise<BaseMapLayer | undefined> {
+async function addCoastline(viewer: Viewer2D): Promise<DebugInspectable[] | undefined> {
   const id = "01_coastline_and_buildings";
   const paths = await fetchMapPaths(id);
   if (viewer.disposed) return;
@@ -41,10 +49,37 @@ async function addCoastline(viewer: Viewer2D): Promise<BaseMapLayer | undefined>
   const layer = viewer.layers.add({ id, order: 0, pickable: false, opacity: 1 });
   const width = 0.8;
   const handles = paths.filter((points) => points.length > 1).map((points) => viewer.primitives.addLine({ layer: id, points, color, width, widthMode: "screen" }));
-  return { layer, color, line: { width, handles } };
+
+  if (!debugBaseMap || !handles.length) return;
+  class CoastlineDebug {
+    @DebugField({ kind: "color", name: "color" })
+    get color() {
+      return handles[0].getOptions().color;
+    }
+    set color(value: ColorInput) {
+      handles.forEach((line) => line.setColor(value));
+    }
+
+    @DebugField({ kind: "number", name: "opacity", min: 0, max: 1, step: 0.01 })
+    get opacity() {
+      return layer.getOptions().opacity;
+    }
+    set opacity(value: number) {
+      layer.update({ opacity: value });
+    }
+
+    @DebugField({ kind: "number", name: "line width", min: 0, max: 64, step: 0.1 })
+    get width() {
+      return handles[0].getOptions().width;
+    }
+    set width(value: number) {
+      handles.forEach((line) => line.setWidth(value));
+    }
+  }
+  return [{ debugId: id, label: id, target: new CoastlineDebug() }];
 }
 
-async function addRails(viewer: Viewer2D): Promise<BaseMapLayer | undefined> {
+async function addRails(viewer: Viewer2D): Promise<DebugInspectable[] | undefined> {
   const id = "02_rails";
   const paths = await fetchMapPaths(id);
   if (viewer.disposed) return;
@@ -52,10 +87,37 @@ async function addRails(viewer: Viewer2D): Promise<BaseMapLayer | undefined> {
   const layer = viewer.layers.add({ id, order: 1, pickable: false, opacity: 1 });
   const width = 0.64;
   const handles = paths.filter((points) => points.length > 1).map((points) => viewer.primitives.addLine({ layer: id, points, color, width, widthMode: "screen" }));
-  return { layer, color, line: { width, handles } };
+
+  if (!debugBaseMap || !handles.length) return;
+  class RailsDebug {
+    @DebugField({ kind: "color", name: "color" })
+    get color() {
+      return handles[0].getOptions().color;
+    }
+    set color(value: ColorInput) {
+      handles.forEach((line) => line.setColor(value));
+    }
+
+    @DebugField({ kind: "number", name: "opacity", min: 0, max: 1, step: 0.01 })
+    get opacity() {
+      return layer.getOptions().opacity;
+    }
+    set opacity(value: number) {
+      layer.update({ opacity: value });
+    }
+
+    @DebugField({ kind: "number", name: "line width", min: 0, max: 64, step: 0.1 })
+    get width() {
+      return handles[0].getOptions().width;
+    }
+    set width(value: number) {
+      handles.forEach((line) => line.setWidth(value));
+    }
+  }
+  return [{ debugId: id, label: id, target: new RailsDebug() }];
 }
 
-async function addRoadEdges(viewer: Viewer2D): Promise<BaseMapLayer | undefined> {
+async function addRoadEdges(viewer: Viewer2D): Promise<DebugInspectable[] | undefined> {
   const id = "05_road_edge";
   const paths = await fetchMapPaths(id);
   if (viewer.disposed) return;
@@ -63,10 +125,37 @@ async function addRoadEdges(viewer: Viewer2D): Promise<BaseMapLayer | undefined>
   const layer = viewer.layers.add({ id, order: 2, pickable: false, opacity: 1 });
   const width = 1.6;
   const handles = paths.filter((points) => points.length > 1).map((points) => viewer.primitives.addLine({ layer: id, points, color, width, widthMode: "screen" }));
-  return { layer, color, line: { width, handles } };
+
+  if (!debugBaseMap || !handles.length) return;
+  class RoadEdgesDebug {
+    @DebugField({ kind: "color", name: "color" })
+    get color() {
+      return handles[0].getOptions().color;
+    }
+    set color(value: ColorInput) {
+      handles.forEach((line) => line.setColor(value));
+    }
+
+    @DebugField({ kind: "number", name: "opacity", min: 0, max: 1, step: 0.01 })
+    get opacity() {
+      return layer.getOptions().opacity;
+    }
+    set opacity(value: number) {
+      layer.update({ opacity: value });
+    }
+
+    @DebugField({ kind: "number", name: "line width", min: 0, max: 64, step: 0.1 })
+    get width() {
+      return handles[0].getOptions().width;
+    }
+    set width(value: number) {
+      handles.forEach((line) => line.setWidth(value));
+    }
+  }
+  return [{ debugId: id, label: id, target: new RoadEdgesDebug() }];
 }
 
-async function addSolidRoadLanes(viewer: Viewer2D): Promise<BaseMapLayer | undefined> {
+async function addSolidRoadLanes(viewer: Viewer2D): Promise<DebugInspectable[] | undefined> {
   const id = "05_road_lane_solid";
   const paths = await fetchMapPaths(id);
   if (viewer.disposed) return;
@@ -74,10 +163,37 @@ async function addSolidRoadLanes(viewer: Viewer2D): Promise<BaseMapLayer | undef
   const layer = viewer.layers.add({ id, order: 3, pickable: false, opacity: 1 });
   const width = 0.8;
   const handles = paths.filter((points) => points.length > 1).map((points) => viewer.primitives.addLine({ layer: id, points, color, width, widthMode: "screen" }));
-  return { layer, color, line: { width, handles } };
+
+  if (!debugBaseMap || !handles.length) return;
+  class SolidRoadLanesDebug {
+    @DebugField({ kind: "color", name: "color" })
+    get color() {
+      return handles[0].getOptions().color;
+    }
+    set color(value: ColorInput) {
+      handles.forEach((line) => line.setColor(value));
+    }
+
+    @DebugField({ kind: "number", name: "opacity", min: 0, max: 1, step: 0.01 })
+    get opacity() {
+      return layer.getOptions().opacity;
+    }
+    set opacity(value: number) {
+      layer.update({ opacity: value });
+    }
+
+    @DebugField({ kind: "number", name: "line width", min: 0, max: 64, step: 0.1 })
+    get width() {
+      return handles[0].getOptions().width;
+    }
+    set width(value: number) {
+      handles.forEach((line) => line.setWidth(value));
+    }
+  }
+  return [{ debugId: id, label: id, target: new SolidRoadLanesDebug() }];
 }
 
-async function addTempleBlock(viewer: Viewer2D): Promise<BaseMapLayer | undefined> {
+async function addTempleBlock(viewer: Viewer2D): Promise<DebugInspectable[] | undefined> {
   const id = "temple_block";
   const paths = await fetchMapPaths(id);
   if (viewer.disposed) return;
@@ -85,11 +201,71 @@ async function addTempleBlock(viewer: Viewer2D): Promise<BaseMapLayer | undefine
   const layer = viewer.layers.add({ id, order: 4, pickable: false, opacity: 1 });
   const width = 3.2;
   const dash: LineDash = { length: 15, gap: 10, sizeMode: "world" };
-  const handles = paths.filter((points) => points.length > 1).map((points) => viewer.primitives.addLine({ layer: id, points, color, width, widthMode: "screen", dash }));
-  return { layer, color, line: { width, dash, handles } };
+  const handles = paths.filter((points) => points.length > 1).map((points) => viewer.primitives.addLine({ layer: id, points, color, width, widthMode: "screen", linePattern: "dash", dash, boxSize: 6 }));
+
+  if (!debugBaseMap || !handles.length) return;
+  class TempleBlockDebug {
+    @DebugField({ kind: "select", name: "size attenuation", choices: ["css", "world"] })
+    get sizeAttenuation() {
+      return handles[0].getOptions().widthMode === "world" ? "world" : "css";
+    }
+    set sizeAttenuation(value: "css" | "world") {
+      handles.forEach((line) => line.update({ widthMode: value === "css" ? "screen" : "world" }));
+    }
+
+    @DebugField({ kind: "select", name: "line pattern", choices: ["solid", "dash", "box"] })
+    get linePattern() {
+      return handles[0].getOptions().linePattern;
+    }
+    set linePattern(value: LineOptions["linePattern"]) {
+      handles.forEach((line) => line.update({ linePattern: value }));
+    }
+
+    @DebugField({ kind: "vec2", name: "dash array", min: 0, max: 128, step: 0.1 })
+    get dashSize(): readonly [number, number] {
+      const dash = handles[0].getOptions().dash;
+      return [dash.length, dash.gap];
+    }
+    set dashSize([length, gap]: readonly [number, number]) {
+      handles.forEach((line) => line.update({ dash: { length, gap, sizeMode: "world" } }));
+    }
+
+    @DebugField({ kind: "number", name: "box size", min: 2, max: 64, step: 0.1 })
+    get boxSize() {
+      return handles[0].getOptions().boxSize;
+    }
+    set boxSize(value: number) {
+      handles.forEach((line) => line.update({ boxSize: value }));
+    }
+
+    @DebugField({ kind: "color", name: "color" })
+    get color() {
+      return handles[0].getOptions().color;
+    }
+    set color(value: ColorInput) {
+      handles.forEach((line) => line.setColor(value));
+    }
+
+    @DebugField({ kind: "number", name: "opacity", min: 0, max: 1, step: 0.01 })
+    get opacity() {
+      return layer.getOptions().opacity;
+    }
+    set opacity(value: number) {
+      layer.update({ opacity: value });
+    }
+
+    @DebugField({ kind: "number", name: "line width", min: 0, max: 64, step: 0.1 })
+    get width() {
+      return handles[0].getOptions().width;
+    }
+    set width(value: number) {
+      handles.forEach((line) => line.setWidth(value));
+    }
+  }
+  return [{ debugId: id, label: id, target: new TempleBlockDebug() }];
 }
 
-async function addMarks(viewer: Viewer2D): Promise<BaseMapLayer | undefined> {
+async function addMarks(viewer: Viewer2D): Promise<DebugInspectable[] | undefined> {
   const id = "07_marks";
   const paths = await fetchMapPaths(id);
   if (viewer.disposed) return;
@@ -106,6 +282,57 @@ async function addMarks(viewer: Viewer2D): Promise<BaseMapLayer | undefined> {
       if (Math.abs(twiceArea) > 2e-12) polygons.push({ outer: [a, b, c] });
     }
   }
-  const polygon = viewer.primitives.addPolygon({ layer: id, fill: color, geometry: { type: "MultiPolygon", polygons } });
-  return { layer, color, polygon };
+  const polygon = viewer.primitives.addPolygon({ layer: id, fill: color, fillPattern: "solid", hatchSpacing: 3, geometry: { type: "MultiPolygon", polygons } });
+
+  if (!debugBaseMap) return;
+  class MarksDebug {
+    @DebugField({ kind: "select", name: "fill pattern", choices: ["solid", "hatch"] })
+    get fillPattern() {
+      return polygon.getOptions().fillPattern;
+    }
+    set fillPattern(value: "solid" | "hatch") {
+      polygon.update({ fillPattern: value });
+    }
+
+    @DebugField({ kind: "color", name: "color" })
+    get color() {
+      return polygon.getOptions().fill;
+    }
+    set color(value: ColorInput) {
+      polygon.setFill(value);
+    }
+
+    @DebugField({ kind: "number", name: "opacity", min: 0, max: 1, step: 0.01 })
+    get opacity() {
+      return layer.getOptions().opacity;
+    }
+    set opacity(value: number) {
+      layer.update({ opacity: value });
+    }
+  }
+  const entries: DebugInspectable[] = [{ debugId: id, label: id, target: new MarksDebug() }];
+
+  // 描边只画原始路径, 避免把三角剖分产生的内部边也画出来.
+  const outline = viewer.layers.add({ id: "07_marks_描边", order: 6, pickable: false, opacity: 1 });
+  const handles = paths.filter((points) => points.length > 1).map((points) => viewer.primitives.addLine({ layer: outline.id, points, color, width: 1, widthMode: "screen" }));
+  if (!handles.length) return entries;
+  class MarksOutlineDebug {
+    @DebugField({ kind: "color", name: "color" })
+    get color() {
+      return handles[0].getOptions().color;
+    }
+    set color(value: ColorInput) {
+      handles.forEach((line) => line.setColor(value));
+    }
+
+    @DebugField({ kind: "number", name: "opacity", min: 0, max: 1, step: 0.01 })
+    get opacity() {
+      return outline.getOptions().opacity;
+    }
+    set opacity(value: number) {
+      outline.update({ opacity: value });
+    }
+  }
+  entries.push({ debugId: outline.id, label: outline.id, target: new MarksOutlineDebug() });
+  return entries;
 }

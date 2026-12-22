@@ -90,6 +90,9 @@ export type PolygonGeometry = { type: "Polygon"; polygon: PolygonRings } | { typ
 export interface PolygonOptions extends CommonOptions {
   geometry: PolygonGeometry;
   fill: ColorInput;
+  fillPattern?: "solid" | "hatch";
+  /** 斜线间距使用 CSS 像素, 默认 6, 绘制时最小为 3. */
+  hatchSpacing?: number;
 }
 export interface PolygonHandle extends PrimitiveHandle<PolygonOptions> {
   setGeometry(geometry: PolygonGeometry): this;
@@ -110,6 +113,10 @@ export interface LineOptions extends CommonOptions {
   cap?: "butt" | "round";
   join?: "miter" | "bevel";
   miterLimit?: number;
+  /** 未指定时沿用旧配置, 有 dash 时画虚线, 否则画实线. */
+  linePattern?: "solid" | "dash" | "box";
+  /** 方框边长和描边宽度均使用 CSS 像素. 默认边长为 6. */
+  boxSize?: number;
   dash?: LineDash | null;
 }
 export interface LineHandle extends PrimitiveHandle<LineOptions> {

@@ -251,6 +251,10 @@ export class BasePrimitive<T extends PrimitiveOptions = PrimitiveOptions> implem
     finite(hit.priority, "priority");
     if (!["visible", "bounds"].includes(hit.mode) || (hit.mode === "bounds" && !["sprite", "text"].includes(this.kind))) throw new Error("该图元不支持指定的拾取模式.");
     const o = options as any;
+    if (this.kind === "polygon") {
+      if (!["solid", "hatch"].includes(o.fillPattern ?? "solid")) throw new Error("fillPattern 无效.");
+      positive(o.hatchSpacing ?? 6, "hatchSpacing");
+    }
     if (this.kind === "polygon" && keys.has("geometry")) {
       if (!["Polygon", "MultiPolygon"].includes(o.geometry?.type)) throw new Error("多边形类型无效.");
       const polygons = o.geometry.type === "Polygon" ? [o.geometry.polygon] : o.geometry.polygons;
@@ -266,6 +270,8 @@ export class BasePrimitive<T extends PrimitiveOptions = PrimitiveOptions> implem
     if (this.kind === "line") {
       if (keys.has("points")) o.points.forEach((p: Vec2) => tuple(p, "line point"));
       nonnegative(o.width, "width");
+      if (!["solid", "dash", "box"].includes(o.linePattern ?? "solid")) throw new Error("linePattern 无效.");
+      positive(o.boxSize ?? 6, "boxSize");
       positive(o.miterLimit ?? 4, "miterLimit");
       if (o.dash) {
         nonnegative(o.dash.length, "dash.length");

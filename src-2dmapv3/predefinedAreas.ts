@@ -1,10 +1,10 @@
 import type { Vec2, Viewer2D } from "@core/index";
 import { PreDefBlockMap } from "@/data";
 import { fromLegacyXZ } from "./coordinates";
-import { DEVICE_LAYER } from "./devices";
-import { bindLabelHighlight, MAP_FONT } from "./mapLabels";
+import { MAP_FONT } from "./mapLabels";
 
 export function addPredefinedAreas(viewer: Viewer2D): void {
+  const layer = viewer.layers.add({ id: "predefinedAreas", order: 10 });
   for (const area of PreDefBlockMap.values()) {
     const { areaName, x, y, hl, hw } = area;
     const [cx, cy] = fromLegacyXZ(567485.3 - x / 1000, -2397835 + y / 1000);
@@ -18,14 +18,14 @@ export function addPredefinedAreas(viewer: Viewer2D): void {
       [cx - halfX, cy + halfY],
     ];
     const fill = viewer.primitives.addPolygon({
-      layer: DEVICE_LAYER,
+      layer: layer.id,
       order: 11,
       fill: 0x000000,
       opacity: 0.4,
       geometry: { type: "Polygon", polygon: { outer } },
     });
     viewer.primitives.addLine({
-      layer: DEVICE_LAYER,
+      layer: layer.id,
       order: 11,
       points: outer,
       closed: true,
@@ -39,7 +39,7 @@ export function addPredefinedAreas(viewer: Viewer2D): void {
       color: 0x000000,
       background: { color: 0xffffff, opacity: 0.8, radius: 0.5 },
       padding: [0.45, 0.7, 0.45, 0.7],
-      layer: DEVICE_LAYER,
+      layer: layer.id,
       order: 12,
       text: areaName,
       fontSize: 2,
@@ -47,7 +47,30 @@ export function addPredefinedAreas(viewer: Viewer2D): void {
       outline: { color: 0xff0000, width: 0.08 },
       pickable: false,
     });
-    bindLabelHighlight([fill], label, { background: { color: 0xffec8b, opacity: 0.8, radius: 0.5 } }, () => console.log("[PreDefBlock] selected", area));
+    const { background, order } = label.getOptions();
+    let hovered = false;
+    let selected = false;
+    const updateLabel = () => {
+      if (label.disposed) return;
+      label.update(selected || hovered ? { background: { color: 0xffec8b, opacity: 0.8, radius: 0.5 }, order: 14 } : { background, order });
+    };
+    fill.on("pointerenter", () => {
+      hovered = true;
+      updateLabel();
+    });
+    fill.on("pointerleave", () => {
+      hovered = false;
+      updateLabel();
+    });
+    fill.on("select", () => {
+      selected = true;
+      updateLabel();
+      console.log("[PreDefBlock] selected", area);
+    });
+    fill.on("deselect", () => {
+      selected = false;
+      updateLabel();
+    });
     fill.on("dblclick", () => console.log("[PreDefBlock] double clicked", area));
   }
 }

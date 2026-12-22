@@ -243,23 +243,30 @@ export class LineDebugProxy extends CommonDebugProxy {
   set points(value: string) {
     this.patch({ points: json<readonly Vec2[]>(value) });
   }
-  @DebugField({ kind: "boolean", name: "虚线", folder: "虚线" })
-  get dashed(): boolean {
-    return Boolean(this.line.dash);
+  @DebugField({ kind: "select", name: "线型", folder: "线", choices: ["solid", "dash", "box"] })
+  get linePattern(): LineOptions["linePattern"] {
+    return this.line.linePattern ?? (this.line.dash ? "dash" : "solid");
   }
-  set dashed(value: boolean) {
-    this.patch({ dash: value ? { length: 4, gap: 6, sizeMode: "screen" } : null });
+  set linePattern(value: LineOptions["linePattern"]) {
+    this.patch({ linePattern: value });
+  }
+  @DebugField({ kind: "number", name: "方框边长", folder: "线", min: 2, max: 64, step: 0.1 })
+  get boxSize(): number {
+    return this.line.boxSize ?? 6;
+  }
+  set boxSize(value: number) {
+    this.patch({ boxSize: value });
   }
   @DebugField({ kind: "number", name: "实段", folder: "虚线", min: 0, step: 0.1 })
   get dashLength(): number {
     return this.line.dash?.length ?? 4;
   }
   set dashLength(value: number) {
-    this.patch({ dash: { ...this.line.dash, length: value, gap: this.line.dash?.gap ?? 6 } });
+    this.patch({ dash: { ...this.line.dash, length: value, gap: this.line.dash?.gap ?? 4 } });
   }
   @DebugField({ kind: "number", name: "空段", folder: "虚线", min: 0, step: 0.1 })
   get dashGap(): number {
-    return this.line.dash?.gap ?? 6;
+    return this.line.dash?.gap ?? 4;
   }
   set dashGap(value: number) {
     this.patch({ dash: { ...this.line.dash, length: this.line.dash?.length ?? 4, gap: value } });
@@ -269,14 +276,14 @@ export class LineDebugProxy extends CommonDebugProxy {
     return this.line.dash?.offset ?? 0;
   }
   set dashOffset(value: number) {
-    this.patch({ dash: { length: 4, gap: 6, ...this.line.dash, offset: value } });
+    this.patch({ dash: { length: 4, gap: 4, ...this.line.dash, offset: value } });
   }
   @DebugField({ kind: "select", name: "虚线单位", folder: "虚线", choices: ["world", "screen"] })
   get dashMode(): SizeMode {
     return this.line.dash?.sizeMode ?? "screen";
   }
   set dashMode(value: SizeMode) {
-    this.patch({ dash: { length: 4, gap: 6, ...this.line.dash, sizeMode: value } });
+    this.patch({ dash: { length: 4, gap: 4, ...this.line.dash, sizeMode: value } });
   }
 }
 
@@ -298,6 +305,20 @@ export class PolygonDebugProxy extends CommonDebugProxy {
   }
   set fill(value: ColorInput) {
     this.patch({ fill: value });
+  }
+  @DebugField({ kind: "select", name: "填充方式", folder: "多边形", choices: ["solid", "hatch"] })
+  get fillPattern(): PolygonOptions["fillPattern"] {
+    return this.polygon.fillPattern ?? "solid";
+  }
+  set fillPattern(value: PolygonOptions["fillPattern"]) {
+    this.patch({ fillPattern: value });
+  }
+  @DebugField({ kind: "number", name: "斜线间距", folder: "多边形", min: 3, max: 64, step: 0.5 })
+  get hatchSpacing(): number {
+    return this.polygon.hatchSpacing ?? 6;
+  }
+  set hatchSpacing(value: number) {
+    this.patch({ hatchSpacing: value });
   }
   @DebugField({ kind: "string", name: "外环/孔洞 JSON", folder: "多边形" })
   get geometry(): string {
