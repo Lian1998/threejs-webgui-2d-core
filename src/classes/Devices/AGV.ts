@@ -20,11 +20,13 @@ export class AGV implements GpuPickFeature {
   constructor(code: string) {
     this.code = code;
 
+    const normalColor = colorPalette.color("VARS.DEVICE_STATUS.NORMAL");
     const agvBase = new Sprite2D({
       url: "/resource/sprites/AGV_Base.png",
       mpp: calculateMpp(15, 2330),
       renderOrder: ThreejsRenderOrder.AGV_BASE,
-      multiplyColor: colorPalette.getThreeColor("VARS.DEVICE_STATUS.NORMAL"),
+      multiplyColor: normalColor.threeColor,
+      opacity: normalColor.opacity,
     });
 
     const agvHeader = new Sprite2D({

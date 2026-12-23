@@ -1,1 +1,1 @@
-export { colorPalette } from "./ColorPaletteManager";
+export { colorPalette, type PaletteColor, type ColorValue } from "./ColorPaletteManager";

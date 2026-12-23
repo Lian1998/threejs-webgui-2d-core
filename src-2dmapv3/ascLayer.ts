@@ -1,4 +1,3 @@
-import tinycolor from "tinycolor2";
 import type { Viewer } from "@core/index";
 import { ASCMap, YardMap } from "@/data";
 import { colorPalette } from "@/themes/ColorPaletteManager";
@@ -7,8 +6,8 @@ import { MAP_FONT } from "./mapLabels";
 
 export function addASCs(viewer: Viewer): void {
   const layer = viewer.layers.add({ id: "asc", order: 10 });
-  const tint = tinycolor(colorPalette.get("VARS.DEVICE_STATUS.NORMAL")).toHexString();
-  const trolleyTint = tinycolor(tint).darken(20).toHexString();
+  const normalColor = colorPalette.color("VARS.DEVICE_STATUS.NORMAL");
+  const trolleyColor = normalColor.darken(20);
 
   for (const [code] of ASCMap) {
     const yard = YardMap.get(`B${code.slice(2, 4)}`)?.defs;
@@ -25,7 +24,8 @@ export function addASCs(viewer: Viewer): void {
       image: "ASC_Gantry",
       order: 4,
       size: [54, (2400 * 54) / 6594],
-      tint,
+      tint: normalColor.hex,
+      opacity: normalColor.opacity,
     });
     entity.addPart("gantry", gantry);
     const trolley = viewer.primitives.addSprite({
@@ -33,7 +33,8 @@ export function addASCs(viewer: Viewer): void {
       image: "STS_Trolley",
       order: 5,
       size: [18, (90 * 18) / 522],
-      tint: trolleyTint,
+      tint: trolleyColor.hex,
+      opacity: trolleyColor.opacity,
       transform: { position: [-26, 0], rotation: Math.PI / 2 },
     });
     entity.addPart("trolley", trolley);

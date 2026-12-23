@@ -1,4 +1,3 @@
-import tinycolor from "tinycolor2";
 import type { Viewer } from "@core/index";
 import { AGVMap } from "@/data";
 import { coordinateTrans_cm } from "@/inMap/utils/coordinateTrans";
@@ -8,7 +7,7 @@ import { MAP_FONT } from "./mapLabels";
 
 export function addAGVs(viewer: Viewer): void {
   const layer = viewer.layers.add({ id: "agv", order: 10 });
-  const tint = tinycolor(colorPalette.get("VARS.DEVICE_STATUS.NORMAL")).toHexString();
+  const normalColor = colorPalette.color("VARS.DEVICE_STATUS.NORMAL");
 
   for (const [code, { AGVX, AGVY, Heading }] of AGVMap) {
     const position = fromLegacyXZ(...coordinateTrans_cm(AGVX, AGVY));
@@ -19,7 +18,8 @@ export function addAGVs(viewer: Viewer): void {
       image: "AGV_Base",
       order: 2,
       size: [15, (440 * 15) / 2330],
-      tint,
+      tint: normalColor.hex,
+      opacity: normalColor.opacity,
     });
     entity.addPart("body", body);
     const header = viewer.primitives.addSprite({

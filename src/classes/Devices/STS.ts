@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import Tinycolor from "tinycolor2";
 import { GpuPickFeature } from "@core/legacy/interfaces/GpuPickFeature";
 import { GpuPickManager } from "@core/legacy/GpuPickManager/";
 import { Sprite2D } from "@core/legacy/index";
@@ -21,9 +20,10 @@ export class STS implements GpuPickFeature {
     this.code = code;
 
     // 生成关系
-    const normalColor = colorPalette.getThreeColor("VARS.DEVICE_STATUS.NORMAL");
-    const labelColor = colorPalette.getThreeColor("LABEL.QC.DEFAULT.TEXT");
-    const labelBackground = Tinycolor(colorPalette.get("LABEL.QC.DEFAULT.TEXT_BACKGROUND"));
+    const normalColor = colorPalette.color("VARS.DEVICE_STATUS.NORMAL");
+    const trolleyColor = normalColor.darken(20);
+    const labelColor = colorPalette.color("LABEL.QC.DEFAULT.TEXT");
+    const labelBackground = colorPalette.color("LABEL.QC.DEFAULT.TEXT_BACKGROUND");
     const stsMtPviot = new THREE.Object3D();
     stsMtPviot.position.z = 36.5; // 主小车相对于大车中心点的偏移量
     const stsPTPviot = new THREE.Object3D();
@@ -37,27 +37,30 @@ export class STS implements GpuPickFeature {
       mpp: calculateMpp(35, 610),
       offset: [-21.0, 0.0],
       rotate: -Math.PI / 2,
-      multiplyColor: normalColor,
+      multiplyColor: normalColor.threeColor,
+      opacity: normalColor.opacity,
       renderOrder: ThreejsRenderOrder.STS_GANTRY,
     });
     const stsMT = new Sprite2D({
       url: "/resource/sprites/STS_Trolley.png",
       mpp: calculateMpp(18, 522),
-      multiplyColor: new THREE.Color(Tinycolor(colorPalette.get("VARS.DEVICE_STATUS.NORMAL")).darken(20).toHexString()),
+      multiplyColor: trolleyColor.threeColor,
+      opacity: trolleyColor.opacity,
       renderOrder: ThreejsRenderOrder.STS_TROLLEY,
     });
     const stsPT = new Sprite2D({
       url: "/resource/sprites/STS_Trolley.png",
       mpp: calculateMpp(18, 522),
-      multiplyColor: new THREE.Color(Tinycolor(colorPalette.get("VARS.DEVICE_STATUS.NORMAL")).darken(20).toHexString()),
+      multiplyColor: trolleyColor.threeColor,
+      opacity: trolleyColor.opacity,
       renderOrder: ThreejsRenderOrder.STS_TROLLEY,
     });
     const stsLabel = new SDFText2D({
       text: this.code,
       renderOrder: ThreejsRenderOrder.STS_LABEL,
-      uTextColor: labelColor,
-      uBackgroundColor: new THREE.Color(labelBackground.toHexString()),
-      uBackgroundAlpha: labelBackground.getAlpha(),
+      uTextColor: labelColor.threeColor,
+      uBackgroundColor: labelBackground.threeColor,
+      uBackgroundAlpha: labelBackground.opacity,
     });
     stsGantry.add(stsMtPviot);
     stsMtPviot.add(stsMT);
@@ -99,24 +102,24 @@ export class STS implements GpuPickFeature {
 
   focused = () => {
     const stsLabel = this.pool.stsLabel as SDFText2D;
-    const labelColor_selected = colorPalette.getThreeColor("LABEL.QC.SELECTED.TEXT");
-    const labelBackground_selected = Tinycolor(colorPalette.get("LABEL.QC.SELECTED.TEXT_BACKGROUND"));
+    const labelColor = colorPalette.color("LABEL.QC.SELECTED.TEXT");
+    const labelBackground = colorPalette.color("LABEL.QC.SELECTED.TEXT_BACKGROUND");
     stsLabel.setStyle({
-      uTextColor: labelColor_selected,
-      uBackgroundColor: new THREE.Color(labelBackground_selected.toHexString()),
-      uBackgroundAlpha: labelBackground_selected.getAlpha(),
+      uTextColor: labelColor.threeColor,
+      uBackgroundColor: labelBackground.threeColor,
+      uBackgroundAlpha: labelBackground.opacity,
     });
     stsLabel.renderOrder = ThreejsRenderOrder.ACTIVE_LABEL;
   };
 
   unfocused = () => {
     const stsLabel = this.pool.stsLabel as SDFText2D;
-    const labelColor = colorPalette.getThreeColor("LABEL.QC.DEFAULT.TEXT");
-    const labelBackground = Tinycolor(colorPalette.get("LABEL.QC.DEFAULT.TEXT_BACKGROUND"));
+    const labelColor = colorPalette.color("LABEL.QC.DEFAULT.TEXT");
+    const labelBackground = colorPalette.color("LABEL.QC.DEFAULT.TEXT_BACKGROUND");
     stsLabel.setStyle({
-      uTextColor: labelColor,
-      uBackgroundColor: new THREE.Color(labelBackground.toHexString()),
-      uBackgroundAlpha: labelBackground.getAlpha(),
+      uTextColor: labelColor.threeColor,
+      uBackgroundColor: labelBackground.threeColor,
+      uBackgroundAlpha: labelBackground.opacity,
     });
     stsLabel.renderOrder = ThreejsRenderOrder.STS_LABEL;
   };

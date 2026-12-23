@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import Tinycolor from "tinycolor2";
 import { GpuPickFeature } from "@core/legacy/interfaces/GpuPickFeature";
 import { GpuPickManager } from "@core/legacy/GpuPickManager/";
 import { SDFText2D, Sprite2D } from "@core/legacy/index";
@@ -19,7 +18,8 @@ export class ASC implements GpuPickFeature {
     this.code = code;
 
     // 生成关系
-    const normalColor = colorPalette.getThreeColor("VARS.DEVICE_STATUS.NORMAL");
+    const normalColor = colorPalette.color("VARS.DEVICE_STATUS.NORMAL");
+    const trolleyColor = normalColor.darken(20);
 
     const ascMtPviot = new THREE.Object3D();
     ascMtPviot.position.x = -26.0;
@@ -28,13 +28,15 @@ export class ASC implements GpuPickFeature {
       url: "/resource/sprites/ASC_Gantry.png",
       mpp: calculateMpp(54, 6594),
       renderOrder: ThreejsRenderOrder.ASC_GANTRY,
-      multiplyColor: normalColor,
+      multiplyColor: normalColor.threeColor,
+      opacity: normalColor.opacity,
     });
     const ascMT = new Sprite2D({
       url: "/resource/sprites/STS_Trolley.png",
       mpp: calculateMpp(18, 522),
       renderOrder: ThreejsRenderOrder.ASC_TROLLEY,
-      multiplyColor: new THREE.Color(Tinycolor(colorPalette.get("VARS.DEVICE_STATUS.NORMAL")).darken(20).toHexString()),
+      multiplyColor: trolleyColor.threeColor,
+      opacity: trolleyColor.opacity,
     });
     ascMT.rotateY(Math.PI / 2);
     ascMtPviot.add(ascMT);

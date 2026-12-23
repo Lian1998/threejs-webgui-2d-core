@@ -1,4 +1,3 @@
-import tinycolor from "tinycolor2";
 import type { Viewer } from "@core/index";
 import { STSMap } from "@/data";
 import { colorPalette } from "@/themes/ColorPaletteManager";
@@ -7,12 +6,12 @@ import { MAP_FONT } from "./mapLabels";
 
 export function addSTSs(viewer: Viewer): void {
   const layer = viewer.layers.add({ id: "sts", order: 10 });
-  const tint = tinycolor(colorPalette.get("VARS.DEVICE_STATUS.NORMAL")).toHexString();
-  const trolleyTint = tinycolor(tint).darken(20).toHexString();
-  const labelColor = tinycolor(colorPalette.get("LABEL.QC.DEFAULT.TEXT")).toHexString();
-  const labelBackground = tinycolor(colorPalette.get("LABEL.QC.DEFAULT.TEXT_BACKGROUND"));
-  const activeColor = tinycolor(colorPalette.get("LABEL.QC.SELECTED.TEXT")).toHexString();
-  const activeBackground = tinycolor(colorPalette.get("LABEL.QC.SELECTED.TEXT_BACKGROUND"));
+  const normalColor = colorPalette.color("VARS.DEVICE_STATUS.NORMAL");
+  const trolleyColor = normalColor.darken(20);
+  const labelColor = colorPalette.color("LABEL.QC.DEFAULT.TEXT");
+  const labelBackground = colorPalette.color("LABEL.QC.DEFAULT.TEXT_BACKGROUND");
+  const activeColor = colorPalette.color("LABEL.QC.SELECTED.TEXT");
+  const activeBackground = colorPalette.color("LABEL.QC.SELECTED.TEXT_BACKGROUND");
 
   for (const [code, { GantryPos, MtTrolleyPos, PtTrolleyPos }] of STSMap) {
     const position = fromLegacyXZ(567297.1438070951 - GantryPos / 100, -2397676.9789299914);
@@ -22,7 +21,8 @@ export function addSTSs(viewer: Viewer): void {
       image: "STS_Gantry",
       order: 6,
       size: [(2770 * 35) / 610, (485 * 35) / 610],
-      tint,
+      tint: normalColor.hex,
+      opacity: normalColor.opacity,
       transform: { position: [0, 21], rotation: -Math.PI / 2 },
     });
     entity.addPart("gantry", gantry);
@@ -31,7 +31,8 @@ export function addSTSs(viewer: Viewer): void {
       image: "STS_Trolley",
       order: 7,
       size: [18, (90 * 18) / 522],
-      tint: trolleyTint,
+      tint: trolleyColor.hex,
+      opacity: trolleyColor.opacity,
       transform: { position: [0, MtTrolleyPos / 100 - 36.5] },
     });
     entity.addPart("mainTrolley", mainTrolley);
@@ -40,7 +41,8 @@ export function addSTSs(viewer: Viewer): void {
       image: "STS_Trolley",
       order: 7,
       size: [18, (90 * 18) / 522],
-      tint: trolleyTint,
+      tint: trolleyColor.hex,
+      opacity: trolleyColor.opacity,
       transform: { position: [0, PtTrolleyPos / 100 - 45] },
     });
     entity.addPart("portalTrolley", portalTrolley);
@@ -49,8 +51,8 @@ export function addSTSs(viewer: Viewer): void {
       font: MAP_FONT,
       text: code,
       fontSize: 4,
-      color: labelColor,
-      background: { color: labelBackground.toHexString(), opacity: labelBackground.getAlpha(), radius: 0.5 },
+      color: labelColor.hex,
+      background: { color: labelBackground.hex, opacity: labelBackground.opacity, radius: 0.5 },
       padding: [0.45, 0.7, 0.45, 0.7],
       order: 9,
       transform: { position: [0, 12] },
@@ -63,7 +65,15 @@ export function addSTSs(viewer: Viewer): void {
     let hovered = false;
     const updateLabel = () => {
       if (label.disposed) return;
-      label.update(selected || hovered ? { color: activeColor, background: { color: activeBackground.toHexString(), opacity: activeBackground.getAlpha(), radius: 0.5 }, order: 14 } : { background, color, order });
+      if (selected || hovered) {
+        label.update({
+          color: activeColor.hex,
+          background: { color: activeBackground.hex, opacity: activeBackground.opacity, radius: 0.5 },
+          order: 14,
+        });
+      } else {
+        label.update({ background, color, order });
+      }
     };
     for (const part of [gantry, mainTrolley, portalTrolley, label]) {
       part.on("pointerenter", () => {
