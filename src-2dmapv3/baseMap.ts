@@ -1,3 +1,5 @@
+import { Layer, Order } from "./enums";
+import { dark } from "./theme";
 import axios from "axios";
 import earcut from "earcut";
 import type { FeatureCollection, LineString } from "geojson";
@@ -42,11 +44,11 @@ async function fetchMapPaths(id: string): Promise<Vec2[][]> {
 }
 
 async function addCoastline(viewer: Viewer): Promise<DebugInspectable[] | undefined> {
-  const id = "01_coastline_and_buildings";
+  const id = Layer.Coast;
   const paths = await fetchMapPaths(id);
   if (viewer.disposed) return;
-  const color = "#e1e1e1";
-  const layer = viewer.layers.add({ id, order: 0, pickable: false, opacity: 1 });
+  const color = dark ? "#666b80" : "#e1e1e1";
+  const layer = viewer.layers.add({ id, order: Order.Coast, pickable: false, opacity: 1 });
   const width = 0.8;
   const handles = paths.filter((points) => points.length > 1).map((points) => viewer.primitives.addLine({ layer: id, points, color, width, widthMode: "screen" }));
 
@@ -80,11 +82,11 @@ async function addCoastline(viewer: Viewer): Promise<DebugInspectable[] | undefi
 }
 
 async function addRails(viewer: Viewer): Promise<DebugInspectable[] | undefined> {
-  const id = "02_rails";
+  const id = Layer.Rails;
   const paths = await fetchMapPaths(id);
   if (viewer.disposed) return;
-  const color = "#c3c3c3";
-  const layer = viewer.layers.add({ id, order: 1, pickable: false, opacity: 1 });
+  const color = dark ? "#858ba0" : "#c3c3c3";
+  const layer = viewer.layers.add({ id, order: Order.Rails, pickable: false, opacity: 1 });
   const width = 0.64;
   const handles = paths.filter((points) => points.length > 1).map((points) => viewer.primitives.addLine({ layer: id, points, color, width, widthMode: "screen" }));
 
@@ -118,11 +120,11 @@ async function addRails(viewer: Viewer): Promise<DebugInspectable[] | undefined>
 }
 
 async function addRoadEdges(viewer: Viewer): Promise<DebugInspectable[] | undefined> {
-  const id = "05_road_edge";
+  const id = Layer.RoadEdge;
   const paths = await fetchMapPaths(id);
   if (viewer.disposed) return;
-  const color = "#000000";
-  const layer = viewer.layers.add({ id, order: 2, pickable: false, opacity: 1 });
+  const color = dark ? "#d4dbea" : "#000000";
+  const layer = viewer.layers.add({ id, order: Order.RoadEdge, pickable: false, opacity: 1 });
   const width = 1.6;
   const handles = paths.filter((points) => points.length > 1).map((points) => viewer.primitives.addLine({ layer: id, points, color, width, widthMode: "screen" }));
 
@@ -156,11 +158,11 @@ async function addRoadEdges(viewer: Viewer): Promise<DebugInspectable[] | undefi
 }
 
 async function addSolidRoadLanes(viewer: Viewer): Promise<DebugInspectable[] | undefined> {
-  const id = "05_road_lane_solid";
+  const id = Layer.SolidLane;
   const paths = await fetchMapPaths(id);
   if (viewer.disposed) return;
-  const color = "#9b9b9b";
-  const layer = viewer.layers.add({ id, order: 3, pickable: false, opacity: 1 });
+  const color = dark ? "#939bb4" : "#9b9b9b";
+  const layer = viewer.layers.add({ id, order: Order.SolidLane, pickable: false, opacity: 1 });
   const width = 0.8;
   const handles = paths.filter((points) => points.length > 1).map((points) => viewer.primitives.addLine({ layer: id, points, color, width, widthMode: "screen" }));
 
@@ -194,11 +196,11 @@ async function addSolidRoadLanes(viewer: Viewer): Promise<DebugInspectable[] | u
 }
 
 async function addTempleBlock(viewer: Viewer): Promise<DebugInspectable[] | undefined> {
-  const id = "temple_block";
+  const id = Layer.TempleBlock;
   const paths = await fetchMapPaths(id);
   if (viewer.disposed) return;
   const color = "#ff0000";
-  const layer = viewer.layers.add({ id, order: 4, pickable: false, opacity: 1 });
+  const layer = viewer.layers.add({ id, order: Order.TempleBlock, pickable: false, opacity: 1 });
   const width = 3.2;
   const dash: LineDash = { length: 15, gap: 10, sizeMode: "world" };
   const handles = paths.filter((points) => points.length > 1).map((points) => viewer.primitives.addLine({ layer: id, points, color, width, widthMode: "screen", linePattern: "dash", dash, boxSize: 6 }));
@@ -266,11 +268,11 @@ async function addTempleBlock(viewer: Viewer): Promise<DebugInspectable[] | unde
 }
 
 async function addMarks(viewer: Viewer): Promise<DebugInspectable[] | undefined> {
-  const id = "07_marks";
+  const id = Layer.Marks;
   const paths = await fetchMapPaths(id);
   if (viewer.disposed) return;
-  const color = "#000000";
-  const layer = viewer.layers.add({ id, order: 5, pickable: false, opacity: 1 });
+  const color = dark ? "#d4dbea" : "#000000";
+  const layer = viewer.layers.add({ id, order: Order.Marks, pickable: false, opacity: 1 });
   const polygons: PolygonRings[] = [];
   // 部分标线在同一路径内有多个相接的环, 先沿用旧版的 Earcut 剖分.
   // 独立三角形满足新框架对单外环的校验. 跳过退化三角形.
@@ -313,7 +315,7 @@ async function addMarks(viewer: Viewer): Promise<DebugInspectable[] | undefined>
   const entries: DebugInspectable[] = [{ debugId: id, label: id, target: new MarksDebug() }];
 
   // 描边只画原始路径, 避免把三角剖分产生的内部边也画出来.
-  const outline = viewer.layers.add({ id: "07_marks_描边", order: 6, pickable: false, opacity: 1 });
+  const outline = viewer.layers.add({ id: Layer.MarksOutline, order: Order.MarksOutline, pickable: false, opacity: 1 });
   const handles = paths.filter((points) => points.length > 1).map((points) => viewer.primitives.addLine({ layer: outline.id, points, color, width: 1, widthMode: "screen" }));
   if (!handles.length) return entries;
   class MarksOutlineDebug {

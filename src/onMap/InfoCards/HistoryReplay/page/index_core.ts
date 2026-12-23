@@ -203,7 +203,7 @@ const clearHistories = () => {
 
       // 如果接收过数据, 并且数据是数组类型
       if (eventValue !== undefined && Array.isArray(eventValue)) {
-        setEventPayload(event, [], eventResponse);
+        setEventPayload(event, eventResponse, []);
         eventTarget.dispatchEvent(event);
         continue;
       }

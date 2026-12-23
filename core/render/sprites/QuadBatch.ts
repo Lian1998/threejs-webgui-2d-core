@@ -65,7 +65,8 @@ void main() {
 function fragmentShader(kind: QuadKind): string {
   const glyphCoverage = `
     float distanceValue = texture(uAtlas, vUv).r;
-    float aa = max(fwidth(distanceValue), 1.0/255.0);
+    // smoothstep 从阈值两侧各取半个像素, 避免两像素过渡带模糊小字号细笔画.
+    float aa = max(0.5 * fwidth(distanceValue), 1.0/255.0);
     float fill = smoothstep(vStyle.z-aa, vStyle.z+aa, distanceValue);
     float outer = smoothstep(vStyle.z-vStyle.w-aa, vStyle.z-vStyle.w+aa, distanceValue);
     vec3 color = (vColor.rgb*fill + vOutline*max(outer-fill,0.0)) / max(outer, 0.000001);

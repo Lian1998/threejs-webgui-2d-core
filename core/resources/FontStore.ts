@@ -6,6 +6,8 @@ export interface FontSource {
   url: string;
   family: string;
   weight?: string;
+  /** 字形每侧向外加粗的距离, 单位为字号的倍数 em. 默认 0, 不改变字距和行高. */
+  emboldenEm?: number;
   style?: string;
   fallbackIds?: readonly string[];
   coverage?: readonly string[];
@@ -28,6 +30,9 @@ export class FontStore {
   register(source: FontSource): void {
     if (this.disposed) throw new Error("FontStore has been disposed");
     if (!source.id || !source.url || !source.family) throw new Error("Font id, local URL and family are required");
+    if (source.emboldenEm !== undefined && (!Number.isFinite(source.emboldenEm) || source.emboldenEm < 0)) {
+      throw new Error("emboldenEm must be finite and nonnegative");
+    }
     const previous = this.sources.get(source.id);
     if (previous && JSON.stringify(previous) !== JSON.stringify(source)) throw new Error(`Font id already registered: ${source.id}`);
     this.sources.set(source.id, {

@@ -117,13 +117,17 @@ export class TextBatchBackend implements PrimitiveRenderBackend {
       for (const glyph of layout.glyphs) {
         const region = glyph.region;
         const requestedOutline = ((options.outline?.width ?? 0) * region.rasterSize) / layout.fontSize;
-        const availableOutline = Math.max(0, Math.min(region.sdfPadding - 1, region.radius * (1 - region.cutoff) - 1));
+        // SDF 存储到字形边界的距离. 降低填充阈值让笔画向外扩展, 描边仍从新边缘开始.
+        // 两者共享字形留白, 至少留一个采样像素, 避免采到相邻字形.
+        const available = Math.max(0, Math.min(region.sdfPadding - 1, region.radius * (1 - region.cutoff) - 1));
+        const expansion = Math.min((region.emboldenEm ?? 0) * region.rasterSize, available);
+        const threshold = 1 - region.cutoff - expansion / region.radius;
         append(region.texture, {
           ...common,
           rect: glyph.rect,
           uv: region.uv,
           color: [...color, feature.opacity],
-          style: [screen, 0, 1 - region.cutoff, Math.min(requestedOutline, availableOutline) / region.radius],
+          style: [screen, 0, threshold, Math.min(requestedOutline, available - expansion) / region.radius],
           type: 1,
         });
       }

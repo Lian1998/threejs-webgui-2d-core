@@ -77,6 +77,8 @@ export class Viewer {
     fonts: { register(source: FontSource): Promise<void>; unregister(id: string): void };
   };
   private renderer: THREE.WebGLRenderer;
+  private modelScene?: THREE.Scene;
+
   private resourceStore: ResourceStore;
   private spriteAtlas: SpriteAtlas;
   private glyphAtlas: GlyphAtlas;
@@ -276,6 +278,14 @@ export class Viewer {
       throw error;
     }
   }
+  /** 外部场景复用 Viewer 的相机和绘制时机. 业务方拥有场景资源, 传入 null 可恢复纯二维. */
+  setModelScene(scene: THREE.Scene | null, overlayOrder = Infinity): void {
+    this.assertAlive();
+    this.modelScene = scene ?? undefined;
+    this.batches.overlayOrder = scene ? overlayOrder : Infinity;
+    this.scheduler.invalidate("model-scene");
+  }
+
   get disposed(): boolean {
     return this.disposedValue;
   }
@@ -332,6 +342,7 @@ export class Viewer {
     this.cleanups.splice(0).forEach((cleanup) => cleanup());
     this.entities.dispose();
     this.registry.dispose();
+    this.modelScene = undefined;
     this.batches.dispose();
     this.layers.dispose();
     this.preloaded.forEach((lease) => lease.release());
@@ -396,6 +407,21 @@ export class Viewer {
     this.renderer.info.reset();
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.batches.colorScene, this.viewport.camera);
+    if (this.modelScene) {
+      // 先保留二维地面颜色, 再让模型间做深度测试, 最后叠加业务标注.
+      const autoClear = this.renderer.autoClear;
+      this.renderer.autoClear = false;
+      try {
+        this.renderer.clearDepth();
+        this.renderer.render(this.modelScene, this.viewport.camera);
+        if (this.batches.overlayScene.children.length) {
+          this.renderer.clearDepth();
+          this.renderer.render(this.batches.overlayScene, this.viewport.camera);
+        }
+      } finally {
+        this.renderer.autoClear = autoClear;
+      }
+    }
     this.statsValue.colorCalls = this.renderer.info.render.calls;
     this.statsValue.colorCpuMs = performance.now() - started;
   }

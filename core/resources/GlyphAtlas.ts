@@ -17,6 +17,7 @@ export interface GlyphRegion {
   readonly rasterSize: number;
   readonly radius: number;
   readonly cutoff: number;
+  readonly emboldenEm?: number;
   readonly texture: THREE.DataTexture;
   readonly fallback: boolean;
 }
@@ -284,6 +285,7 @@ export class GlyphAtlas {
       rasterSize: this.rasterSize,
       radius: this.radius,
       cutoff: this.cutoff,
+      emboldenEm: state.source.emboldenEm,
       texture: page.texture,
       fallback,
     });

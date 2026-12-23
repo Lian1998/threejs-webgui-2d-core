@@ -19,64 +19,64 @@ export const GORG_DARKGREEN = "#1D8F20FF";
 
 export const ITEMS_DEV = {
   NAME: "light",
-  BACKGROUND: "#FFFFFFFF",
-  ANNOTATION: "#000000FF", // 地图号码注记
+  BACKGROUND: "#FFFFFFFF", // 地图背景色
+  ANNOTATION: "#000000FF", // 地图注记
 
   // 设备标签
   LABEL: {
     VESSEL: {
       DEFAULT: {
         TEXT: "#000000FF",
-        TEXT_BACKGROUND: "#FFFFFFFF",
+        TEXT_BACKGROUND: "#FFFFFFAA",
       },
       SELECTED: {
         TEXT: "#000000FF",
-        TEXT_BACKGROUND: "#FAFA00FF",
+        TEXT_BACKGROUND: "#FAFA00AA",
       },
     },
 
     QC: {
       DEFAULT: {
         TEXT: "#000000FF",
-        TEXT_BACKGROUND: "#FFFFFFFF",
+        TEXT_BACKGROUND: "#FFFFFFAA",
       },
       SELECTED: {
         TEXT: "#000000FF",
-        TEXT_BACKGROUND: "#FAFA00FF",
+        TEXT_BACKGROUND: "#FAFA00AA",
       },
     },
 
     IGV: {
       LOWPOWER: {
         TEXT: "#FFFFFFFF",
-        TEXT_BACKGROUND: "#FF002FFF",
+        TEXT_BACKGROUND: "#FF002FAA",
       },
       DEFAULT: {
-        TEXT: "#FFFFFFFF",
-        TEXT_BACKGROUND: "#2A6FB7FF",
+        TEXT: "#000000FF",
+        TEXT_BACKGROUND: "#FFFFFFAA",
       },
       SELECTED: {
         TEXT: "#000000FF",
-        TEXT_BACKGROUND: "#FAFA00FF",
+        TEXT_BACKGROUND: "#FAFA00AA",
       },
     },
 
     YC: {
       DEFAULT: {
         TEXT: "#000000FF",
-        TEXT_BACKGROUND: "#FFFFFFFF",
+        TEXT_BACKGROUND: "#FFFFFFAA",
       },
       SELECTED: {
         TEXT: "#000000FF",
-        TEXT_BACKGROUND: "#FAFA00FF",
+        TEXT_BACKGROUND: "#FAFA00AA",
       },
     },
 
     WORKINGIGVS: {
       DEFAULT: {
         TEXT_SELECTED: "#000000FF",
-        TEXT_BACKGROUND: "#FFFFFF44",
-        TEXT_BACKGROUND_SELECTED: "#FAFA00FF",
+        TEXT_BACKGROUND: "#FFFFFFAA",
+        TEXT_BACKGROUND_SELECTED: "#FAFA00AA",
       },
       QC: {
         TEXT: "#47EE1DFF",
@@ -90,24 +90,24 @@ export const ITEMS_DEV = {
   // 停车位
   LANE: {
     MT: {
-      TEXT: "#BBBBBBFF",
-      BACKGROUND: ELEG_GREEN,
+      TEXT: "#203348FF",
+      FILL: ELEG_GREEN,
     },
     PB: {
-      TEXT: "#BBBBBBFF",
-      BACKGROUND_ENABLE: TRANSPARENT,
-      BACKGROUND_DISABLE: ELEG_GRAY,
+      TEXT: "#203348FF",
+      FILL_ENABLE: "#DFEBF6D9",
+      FILL_DISABLE: ELEG_GRAY,
     },
     RECHARGE: {
-      TEXT: "#BBBBBBFF",
-      BACKGROUND_ENABLE: ELEG_GREEN,
-      BACKGROUND_INSERVICE_DISABLE: ELEG_GRAY,
-      BACKGROUND_NOT_INSERVICE: ELEG_RED,
+      TEXT: "#203348FF",
+      FILL_ENABLE: ELEG_GREEN,
+      FILL_INSERVICE_DISABLE: ELEG_GRAY,
+      FILL_NOT_INSERVICE: ELEG_RED,
     },
     QCTP: {
-      TEXT: "#BBBBBBFF",
-      BACKGROUND_ENABLE: ELEG_GREEN,
-      BACKGROUND_DISABLE: ELEG_GRAY,
+      TEXT: "#203348FF",
+      FILL_ENABLE: ELEG_GREEN,
+      FILL_DISABLE: ELEG_GRAY,
     },
   },
 

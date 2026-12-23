@@ -15,6 +15,9 @@ export function comparePaint(a: RenderFeature, b: RenderFeature): number {
 export class BatchManager {
   /** 视频输出场景树 */
   readonly colorScene = new THREE.Scene();
+  /** 仅挂接外部场景时使用. 标注在三维模型之后绘制. */
+  readonly overlayScene = new THREE.Scene();
+  overlayOrder = Infinity;
   /** 拾取输出场景树 */
   readonly pickScene = new THREE.Scene();
 
@@ -64,6 +67,7 @@ export class BatchManager {
   build(context: RenderContext, candidates?: readonly RenderFeature[]): THREE.Scene {
     const scene = context.pass === "color" ? this.colorScene : this.pickScene;
     scene.clear();
+    if (context.pass === "color") this.overlayScene.clear();
     const features = [...(candidates ?? this.features(context.scale))];
     features.sort(context.pass === "pick" ? (a, b) => a.hit.priority - b.hit.priority || comparePaint(a, b) : comparePaint);
     this.backends.forEach((backend) => backend.beginFrame(context.pass));
@@ -72,7 +76,12 @@ export class BatchManager {
     while (index < features.length) {
       const kind = features[index].handle.kind,
         start = index;
-      while (index < features.length && features[index].handle.kind === kind) index++;
+      // 即使分界两侧恰好都是文字或多边形, 也不能合为一次绘制.
+      const overlay = context.pass === "color" && features[start].paintKey.layerOrder >= this.overlayOrder;
+      while (index < features.length && features[index].handle.kind === kind) {
+        if (context.pass === "color" && features[index].paintKey.layerOrder >= this.overlayOrder !== overlay) break;
+        index++;
+      }
       const run = features.slice(start, index),
         backend = this.backends.get(kind);
       if (!backend) continue;
@@ -80,16 +89,17 @@ export class BatchManager {
       const items = backend.build(`${context.pass}:${kind}:${run[0].handle.id}`, run, context);
       for (const item of items) {
         item.object.renderOrder = order++;
-        scene.add(item.object);
+        (overlay ? this.overlayScene : scene).add(item.object);
       }
     }
     this.backends.forEach((backend) => backend.endFrame(context.pass));
     return scene;
   }
   statistics(): { bytes: number; ranges: number; rebuiltBatches: number; batches: number; utilization: number } {
-    const stats = { bytes: 0, ranges: 0, rebuiltBatches: 0, batches: this.colorScene.children.length, utilization: 0 };
+    const objects = this.overlayScene.children.length ? this.colorScene.children.concat(this.overlayScene.children) : this.colorScene.children;
+    const stats = { bytes: 0, ranges: 0, rebuiltBatches: 0, batches: objects.length, utilization: 0 };
     let observed = 0;
-    for (const object of this.colorScene.children) {
+    for (const object of objects) {
       const geometry = (object as THREE.Mesh).geometry;
       if (!geometry) continue;
       const instanced = geometry as THREE.InstancedBufferGeometry;
@@ -128,6 +138,7 @@ export class BatchManager {
     this.backends.forEach((backend) => backend.dispose());
     this.backends.clear();
     this.colorScene.clear();
+    this.overlayScene.clear();
     this.pickScene.clear();
   }
 }

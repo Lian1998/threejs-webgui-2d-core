@@ -2,7 +2,6 @@ import { Color } from "three";
 import tinycolor from "tinycolor2";
 import { injectRootCssVars } from "@/themes/injectRootCss";
 import dark from "@/themes/dark/inMap.json";
-import light from "@/themes/light/inMap.json";
 import { DEFAULT_COLOR, ITEMS_DEV, type ITEMS_DEV_KEY } from "./ColorItems";
 
 function flattenColors(source: ColorTree, prefix = ""): [string, string][] {
@@ -80,8 +79,11 @@ function publishCssVars(): void {
 
 export const colorPalette = {
   init(): void {
-    const theme = document.documentElement.getAttribute("data-theme") === "dark" ? dark : light;
-    colors = new Map([...defaults, ...Object.entries(theme)]);
+    // 浅色直接使用源码点位. 深色只覆盖导出文件中已配置的颜色, 新增点位仍可回退.
+    colors = new Map(defaults);
+    if (document.documentElement.dataset.theme === "dark") {
+      for (const [key, value] of Object.entries(dark)) colors.set(key, value);
+    }
     entries.clear();
     publishCssVars();
   },

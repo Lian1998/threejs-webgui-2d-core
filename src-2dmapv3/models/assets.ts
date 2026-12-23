@@ -1,0 +1,74 @@
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+export function requiredNode(root: THREE.Object3D, name: string) {
+  const node = root.getObjectByName(name);
+  if (!node) throw new Error("GLB 缺少节点 " + name);
+  return node;
+}
+
+// 所有同类设备共享几何和贴图. 卸载时按对象身份释放一次, 包括加载到一半退出的情况.
+export class PortAssets {
+  private roots: THREE.Group[] = [];
+  private loader = new GLTFLoader();
+  igv: THREE.Group;
+  yc: THREE.Group;
+  qc: THREE.Group;
+  containers: THREE.Group;
+
+  private async load(url: string) {
+    const { scene } = await this.loader.loadAsync(url);
+    this.roots.push(scene);
+    return scene;
+  }
+
+  async init() {
+    const results = await Promise.allSettled([this.load("/models/qinzhou/igv.glb"), this.load("/models/qinzhou/yc.glb"), this.load("/models/qinzhou/qc.glb"), this.load("/models/qinzhou/container.glb")]);
+    const scenes = results.map((result) => {
+      if (result.status === "rejected") throw result.reason;
+      return result.value;
+    });
+    [this.igv, this.yc, this.qc, this.containers] = scenes;
+    requiredNode(this.igv, "IGV_body");
+    requiredNode(this.yc, "YC_MT");
+    requiredNode(this.qc, "QC_MT");
+    requiredNode(this.qc, "QC_PT");
+    // 把箱体几何归一到以底面中心为原点的单位盒. 设备和堆场共用同一份 UV 与顶点.
+    for (const name of ["Box20", "Box40"]) {
+      const box = requiredNode(this.containers, name) as THREE.Mesh;
+      const geometry = box.geometry;
+      geometry.computeBoundingBox();
+      const bounds = geometry.boundingBox!;
+      const size = bounds.getSize(new THREE.Vector3());
+      const center = bounds.getCenter(new THREE.Vector3());
+      geometry.translate(-center.x, -bounds.min.y, -center.z);
+      geometry.scale(1 / size.x, 1 / size.y, 1 / size.z);
+    }
+  }
+
+  box(long: boolean) {
+    return requiredNode(this.containers, long ? "Box40" : "Box20") as THREE.Mesh;
+  }
+
+  dispose() {
+    const materials = new Set<THREE.MeshStandardMaterial>();
+    const textures = new Set<THREE.Texture>();
+    const geometries = new Set<THREE.BufferGeometry>();
+    for (const root of this.roots)
+      root.traverse((obj) => {
+        if (!(obj instanceof THREE.Mesh)) return;
+        geometries.add(obj.geometry);
+        for (const material of [obj.material].flat()) materials.add(material);
+      });
+    for (const geometry of geometries) geometry.dispose();
+    for (const material of materials) {
+      if (material.map) textures.add(material.map);
+      material.dispose();
+    }
+    for (const texture of textures) {
+      texture.dispose();
+      texture.image?.close?.();
+    }
+    this.roots.length = 0;
+  }
+}
