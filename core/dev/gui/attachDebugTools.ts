@@ -103,6 +103,7 @@ export function attachDebugTools(viewer: DebugViewerHost, options: DebugGUIOptio
     },
   };
   try {
+    // GUI 动态加载时场景可能已有图元. 先补登记存量, 再订阅后续增删和选择变化.
     viewer.registry.list().forEach(registerPrimitive);
     syncEntities();
     cleanups.push(viewer.registry.onAdded(registerPrimitive));

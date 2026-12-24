@@ -46,7 +46,7 @@ export class MapControls extends Controls<ControlEvents> {
     this.saved = this.viewport.state;
   }
 
-  /** 恢复保存的中心和缩放. 只想回正方向时使用 viewport.resetOrientation(). */
+  /** 恢复保存的中心, 缩放和视角. 只想回正方向时使用 viewport.resetOrientation(). */
   reset(): void {
     this.viewport.setView(this.saved);
   }

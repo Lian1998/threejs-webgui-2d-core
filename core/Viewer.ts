@@ -49,9 +49,7 @@ export interface ViewerStats {
   activeMotionCount: number;
 }
 
-/** Viewer 的组合根
- * 创建 WebGLRenderer, 连接逻辑图元与四类渲染后端.
- * setter 只标脏, 调度器先同步缓冲再绘制; dispose 统一收回事件, lease 和 GPU 对象. */
+/** 装配渲染器, 视口和四类后端. 每帧先同步图元, 再绘制地面, 可选模型和标注. */
 export class Viewer {
   readonly canvas: HTMLCanvasElement;
   readonly viewport: Viewport;
@@ -112,7 +110,7 @@ export class Viewer {
     const container = options.container;
     if (!container) throw new Error("Viewer 需要有效 container.");
     this.canvas = container.ownerDocument.createElement("canvas");
-    this.canvas.style.cssText = "display:block;width:100%;height:100%;touch-action:none;border:0;outline:none"; // 默认threejs提供的canvas永远占满容器
+    this.canvas.style.cssText = "display:block;width:100%;height:100%;touch-action:none;border:0;outline:none";
     this.canvas.tabIndex = 0;
     // 构造途中失败时按相反顺序释放已创建模块, 不遗留 canvas, observer 或 RAF.
     const initialized: (() => void)[] = [];
@@ -202,6 +200,7 @@ export class Viewer {
       this.motion = own(new MotionController(this.scheduler));
       this.picking = own(
         new GpuPicker(this.renderer, this.viewport, this.batches, this.registry, this.layers, () => {
+          // 点击需要先同步最新状态. 帧末悬停已能读取本帧数据, 此时再次 flush 会多排一帧.
           if (!this.scheduler.isRunning) this.scheduler.flushNow();
         }),
       );
@@ -359,6 +358,7 @@ export class Viewer {
     this.assertAlive();
     this.spriteAtlas.register(source);
     if (this.preloaded.has(source.id)) return;
+    // 同一 ID 注销再注册后, 旧请求仍可能返回. 只允许当前请求持有预加载引用.
     const token = {};
     this.imageRequests.set(source.id, token);
     const lease = await this.spriteAtlas.acquire(source.id);
@@ -373,7 +373,7 @@ export class Viewer {
   /** 一帧的数据入口: 先派发合并通知, 再让 BatchManager 更新本帧使用的 GPU 缓冲. */
   private flushUpdates(): void {
     if (!this.viewport.drawable || this.contextLost) return;
-    // 变更通知中的业务写入也先合入逻辑状态, 再生成本帧颜色/拾取共用的数据.
+    // 通知队列会被换出. 后端从图元读取最新快照和版本, 不能靠待通知字段判断是否需要绘制.
     this.registry.flushChanges();
     if (this.disposedValue || this.contextLost) return;
     const buffer = this.renderer.getDrawingBufferSize(new THREE.Vector2());

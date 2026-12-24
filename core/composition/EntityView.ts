@@ -17,8 +17,7 @@ interface Part {
   unsubscribe: () => void;
 }
 
-/** 逻辑设备的部件容器, 不创建 Three.Group, 支持部件跨图层.
- * Matrix4 父变换与部件局部变换相乘后交给渲染, ownerId/partId 单独表达业务归属. */
+/** 将设备父矩阵和显隐传给跨层部件, 保留各自的局部姿态和图层. 销毁时释放仍挂接的部件. */
 export class EntityView implements TransformTarget {
   readonly id: string;
   private value: Transform2D;
@@ -83,7 +82,7 @@ export class EntityView implements TransformTarget {
     return this.parts.get(name)?.handle;
   }
 
-  /** 默认保留世界姿态后分离; 含剪切的矩阵无法用普通 TRS 表示时拒绝分离. */
+  /** 默认保留世界姿态. 父级非等比缩放叠加局部旋转可能产生剪切, 无法仅靠平移, 旋转和缩放还原时拒绝分离. */
   removePart(name: string, options: { dispose?: boolean } = {}): void {
     this.assertAlive();
     const part = this.parts.get(name);

@@ -43,8 +43,7 @@ function copyHit(hit: PickResult): PickResult {
   return { ...hit, screen: [...hit.screen], world: [...hit.world] };
 }
 
-/** 在 Viewer 范围维护 hover 和 selection, 将拾取事实转换为图元事件.
- * hover 合并异步请求, click 获取当次结果, 默认以 ownerId 合并设备部件的选择状态. */
+/** 把指针输入转换为悬停, 选择和双击事件. 设备选择可合并部件, 聚焦复用帧调度器. */
 export class InteractionController {
   private hoverHit?: PickResult;
   private hoverHandle?: BasePrimitive<any>;
@@ -312,6 +311,7 @@ export class InteractionController {
       const next = hit ? this.options.registry.get(hit.primitiveId) : undefined;
       if (next && !this.eligible(next)) return;
       const same = selectionKey(previous, this.options.selectionMode) === selectionKey(hit, this.options.selectionMode) && (!previousHandle || this.eligible(previousHandle));
+      // 同一设备从车身切到标签时保留最初接收 select 的对象, 让之后的 deselect 成对派发.
       if (same) {
         this.selectionHit = hit ? copyHit(hit) : undefined;
         if (previous?.primitiveId !== hit?.primitiveId || previous?.ownerId !== hit?.ownerId || previous?.partId !== hit?.partId || previous?.layerId !== hit?.layerId) this.notifySelection(previous, this.selectionHit, false);
@@ -385,6 +385,7 @@ export class InteractionController {
   }
   private mutate(action: () => void): void {
     if (this.disposed) return;
+    // 业务监听器可能再次调用 select. 等当前事件对派发完再处理, 避免中途覆盖选中状态.
     if (this.changing) {
       this.pendingOperations.push(action);
       return;
@@ -407,6 +408,7 @@ export class InteractionController {
     }
   }
   private focus(handle: BasePrimitive<any>, target: SelectionTarget, options: SelectionOptions): void {
+    // 按设备聚焦时合并所有符合条件的部件. preferredPartId 只指定选择目标, 不缩小取景范围.
     const handles = "ownerId" in target ? this.options.registry.findByOwner(target.ownerId).filter((value) => this.eligible(value)) : [handle];
     const bounds = handles.map(
       (value) =>

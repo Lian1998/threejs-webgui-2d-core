@@ -32,7 +32,7 @@ function finitePair(value: Vec2): void {
   if (value.length !== 2 || !value.every(Number.isFinite)) throw new Error("Expected two finite coordinates");
 }
 
-/** 视口直接持有正交相机. 渲染, 拾取和地图手势共用同一套投影矩阵. */
+/** 维护正交相机和画布尺寸. 将屏幕位置反投影到地面, 按边界计算聚焦终点. */
 export class Viewport {
   readonly camera: OrthographicCamera;
   readonly controls?: MapControls;
@@ -240,17 +240,15 @@ export class Viewport {
     };
   }
 
-  /** 触发事件获取视口容器宽高  */
+  /** 容器尺寸或设备像素比改变时, 先调整绘图缓冲区, 再更新投影并通知观察者.*/
   resize(): void {
     if (this.disposed) return;
     const width = this.container.clientWidth;
     const height = this.container.clientHeight;
     const dpr = Math.min(this.dprLimit, this.canvas.ownerDocument.defaultView?.devicePixelRatio ?? 1);
     if (width === this.size[0] && height === this.size[1] && dpr === this.pixelRatio) return;
-    // 同步状态
     this.size = [width, height];
     this.pixelRatio = dpr;
-    // 触发外部注册函数. 往往是设置渲染上下文状态, renderSize等
     this.options.onResize?.(this.cssSize, dpr);
     this.changed();
   }

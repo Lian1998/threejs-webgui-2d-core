@@ -57,8 +57,7 @@ function samplePose(sample: MotionSample): Pose {
   return { position: [...sample.position], rotation: sample.rotation };
 }
 
-/** 把多个 TransformTarget 绑定到 Viewer 的同一个 FrameScheduler.
- * 活动目标共同持有一个持续帧令牌, 最终通过 setPosition/setRotation 走普通脏更新链路. */
+/** 管理目标与运动绑定. 仅让活动目标共享连续帧, 通过目标的公开方法写回姿态. */
 export class MotionController {
   private readonly bindings = new Map<TransformTarget, MotionBinding>();
   private readonly active = new Set<MotionBinding>();
@@ -120,6 +119,7 @@ export class MotionController {
   }
 }
 
+/** 为单个目标维护过渡或时间序列, 处理乱序样本, 暂停和过期. 调用方通过 MotionHandle 操作. */
 class MotionBinding implements MotionHandle {
   private readonly mode: "latest" | "timestamped";
   private readonly durationMs: number;
@@ -184,6 +184,7 @@ class MotionBinding implements MotionHandle {
     const now = this.controller.scheduler.now();
     if (this.mode === "timestamped") {
       const time = this.normalizedTime(sample);
+      // 允许乱序补入尚未播放的区间. 已经过播放游标的旧样本会使设备回跳, 直接丢弃.
       if (time < this.playedUntil) return;
       const last = this.samples[this.samples.length - 1];
       if (last && time > last.time && (time - last.time > this.maxGapMs || Math.hypot(next.position[0] - last.position[0], next.position[1] - last.position[1]) > this.snapDistance)) {
@@ -202,6 +203,7 @@ class MotionBinding implements MotionHandle {
       if (!this.paused) this.advance(now);
       return;
     }
+    // 提前到达的新样本应从此刻的显示位置起步, 先把旧过渡推进到当前时间.
     if (this.transition && !this.paused) this.advance(now);
     const largeGap = this.pose && now - this.receiptMs > this.maxGapMs;
     const far = this.pose && Math.hypot(next.position[0] - this.pose.position[0], next.position[1] - this.pose.position[1]) > this.snapDistance;

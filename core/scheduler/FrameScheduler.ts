@@ -16,14 +16,7 @@ export interface FrameSchedulerOptions {
   onError?: (error: unknown) => void;
 }
 
-/**
- * 帧调度器(不依赖 Three.js)  
- * GUI制作时存在相机变化(MotionController.invalidate), 模型/状态变化(PrimitiveFactory.invalidate)时才进行渲染操作, 避免重复渲染(静态查看时不会持续消耗GPU)  
- * 保证一个 Viewer 共用一个 Clock 和 RAF, 在同一次 RAF 中合并标脏(invalidate)  
- *
- * run函数中:  
- * 优先运行 onFrame 接口以同步动画更新, flushUpdates(绑定上下文中注册)同步所有的逻辑状态, renderColor执行绘制, 最后调用afterFrame.  
- * 脏更新或持续帧令牌存在时继续排帧 */
+/** 合并同一帧的刷新请求. 动画和聚焦各自持有连续帧令牌, 全部释放后按需排帧. */
 export class FrameScheduler {
   private readonly listeners = new Set<(frame: FrameInfo) => void>();
   private readonly afterFrameListeners = new Set<(frame: FrameInfo) => void>();
@@ -55,7 +48,7 @@ export class FrameScheduler {
     return this.clock();
   }
 
-  /** 标脏 */
+  /** 多次请求共享同一个待执行的浏览器动画帧回调 (RAF). */
   invalidate(_reason?: string): void {
     if (this.disposed) return;
     this.dirty = true;
@@ -103,10 +96,7 @@ export class FrameScheduler {
     };
   }
 
-  /** 立即渲染
-   * 正常情况需要等待浏览器的下一次 RAF  
-   * 但某些操作需要立即更新画面: 点击后立即同步当前画面(Interaction) 拖拽前更新相机姿态 确保渲染完成后再执行下一步同步逻辑(拾取)  
-   */
+  /** 在帧外立即执行完整管线. 帧内调用只记录请求, 等当前管线退出后再调度, 防止递归绘制. */
   flushNow(): void {
     if (this.disposed || this.paused) return;
     if (this.running) {
@@ -169,7 +159,7 @@ export class FrameScheduler {
     });
   }
 
-  /** 核心执行逻辑: 浏览器通知开始新的一帧, 更新动画/相机/时间的相关状态, 同步所有待处理的逻辑更新, 绘制当前场景, 执行渲染完成之后的回调函数, 通知观察者 */
+  /** 依次执行动画回调, 数据同步, 颜色绘制和帧末观察. finally 统一决定是否继续排帧. */
   private run(nowMs: number): void {
     if (this.disposed || this.paused) return;
     this.running = true;

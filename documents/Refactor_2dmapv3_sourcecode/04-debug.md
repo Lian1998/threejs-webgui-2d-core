@@ -1,65 +1,58 @@
-# 独立调试单元
+# 调试入口与排查方法
 
-## 启动与检查
+[返回导读](README.md) | [类与职责](05-classes.md)
 
-在项目根目录执行 `npm run dev`, 访问 `http://localhost:8056/debug/index.html`. 每页打开后自动执行自身检查并显示 PASS/FAIL, 无需点击按钮或接入真实业务接口.
+## 当前可以从哪里调试
 
-```bash
-npm run typecheck:debug-units
-npm run build:debug:units
+依赖已备齐时在仓库根目录运行 `npm run dev`, 打开 [v3 业务页面](http://localhost:8056/2dmapv3.html). 端口 8056 在 [Vite 配置](../../vite.config.ts) 中固定. 在 [startMap](../../src-2dmapv3/index.ts) 创建 Viewer 后打断点, 可在局部作用域检查 viewer. 该函数返回业务地图接口, 没有把 viewer 作为全局变量公开.
+
+| 仓库中的入口 | 当前状态 |
+| --- | --- |
+| [multi-pages/debug/index.html](../../multi-pages/debug/index.html) | 模块列表链接为 # 占位. legacy 下的历史页面面向旧实现 |
+| [core/debug/examples/SimulatedDevice.ts](../../core/debug/examples/SimulatedDevice.ts) | 组合设备示例类, 需要调用方准备图层和资源 |
+| [runSpriteTextChecks](../../core/render/text/checks.ts) | 可按需调用的 CPU 侧检查函数, 涵盖上传计数, 布局和释放等. 实际像素覆盖需要在画布观察 |
+| [package.json](../../package.json) 中的 typecheck:debug-units 与 build:debug:units | 脚本仍引用仓库中缺失的 tsconfig.debug-units.json. 当前 Vite 配置也没有单独的 debug-units 构建分支 |
+
+## 打开实例面板
+
+页面模式将 `__WEBGUI_DEBUG__` 定义为 true. [Viewer](../../core/Viewer.ts) 还要求构造选项中有 `debug: { gui: true }` 才动态加载面板. 当前 startMap 没有传这个选项. 调试时可在已有构造参数中加上它, 保留原背景和比例. 以下是独立容器的最小写法.
+
+```ts
+import { Viewer } from "@core/index";
+
+const viewer = new Viewer({ container, debug: { gui: true }, onError: console.error });
 ```
 
-独立构建输出到 `dist-debug-units`. 它包含当前 refactor 页面及索引, 历史区链接只在开发服务或全量 debug 产物可用. 独立单元产物与包含历史 demo 的 `build:debug` 分开. 预览可以执行 `npm exec vite preview -- --mode debug-units`, 然后访问终端显示地址下的 `/debug/index.html`.
+1. [attachDebugTools](../../core/dev/gui/attachDebugTools.ts) 先登记已有图元和设备, 再监听增删和选择变化. 调试 ID 冲突时增加前缀. 点击地图后面板跟随具体 primitiveId.
+2. [DebugRegistry](../../core/dev/gui/DebugRegistry.ts) 提供搜索和实例列表. [DebugGUIManager](../../core/dev/gui/DebugGUIManager.ts) 默认取前 500 条匹配结果, 并保留当前编辑对象. 找不到对象时先按 ID 搜索.
+3. [metadata](../../core/dev/gui/metadata.ts) 的 DebugField 装饰器声明字段. 控件先修改临时值, 再由 [DebugProxy](../../core/dev/gui/DebugProxy.ts) 调用目标 setter 或 update. 修改失败时重新读取原值. 编辑姿态前会暂停对应目标的插帧, 调整结束可用 resumeMotion 恢复.
+4. 注册表派发合并变更后, 面板刷新显示. Viewer 销毁时解除监听并销毁 GUI. 如果 GUI 模块仍在加载, 回调会检查 Viewer 是否已销毁.
 
-生产构建中的共享 chunk 属于打包器正常复用. 判断测试是否独立应看 HTML 的源码入口和测试内容, 不是要求浏览器绝不共享 Three.js 的打包代码.
+## 用统计缩小问题范围
 
-## 目录与职责
+在能访问 viewer 的作用域中读取 `viewer.snapshot()`. 需要连续观察时, 用帧末回调并在观察结束后取消订阅.
 
-```text
-multi-pages/debug/refactor/<name>.html
-  -> core/debug/units/<name>.ts  # 本模块案例和检查, 每页一个入口
-  -> core/debug/units/harness.ts # 仅页面外壳, 输出和清理
+```ts
+const stop = viewer.scheduler.onAfterFrame(() => {
+  const { stats, text, pick } = viewer.snapshot();
+  console.log(stats.batchCount, stats.uploadedBytes, text.layouts, pick.passes);
+});
+// 观察结束时调用 stop().
 ```
 
-harness 不导入 Viewer 或其他测试入口, 不根据 pathname 切换模块. 各入口直接导入被测模块, 渲染单元允许少量相同初始化代码. `window.__WEBGUI_UNIT__` 提供当前页 ready/errors/checks, 不暴露其他单元.
+| 现象 | 先看什么 | 下一步 |
+| --- | --- | --- |
+| 有图元却看不到 | viewport.cssSize, viewport.scale, layers | 查有效比例区间, 父显隐和透明度. 再检查图片或文字的 ready() 是否失败 |
+| 一次移动产生大量上传 | stats.rebuiltBatches, uploadRanges, uploadedBytes | 查排序是否改变区段首个 ID, 是否扩容或新增了脏纹理页 |
+| 更新颜色后怀疑文字反复排版 | text.layouts, text.labels, text.glyphs | layouts 累计成功换入的布局数, 后两项是当前已准备的标签和字形实例数 |
+| 批次数和调用数不同 | stats.batchCount, colorCalls, pickCalls | batchCount 统计二维底图与标注对象. colorCalls 包含本次外部模型绘制. pickCalls 是累计拾取绘制调用 |
+| 点击偏移或无命中 | viewport.dpr, pick.passes, pick.readbackMs | 检查是否重复换算 DPR, 再看候选筛选, 透明度阈值和视口版本 |
+| 停止操作后仍持续绘制 | viewer.scheduler.continuousCount, stats.activeMotionCount | 检查设备运动, 聚焦和业务申请的连续帧令牌是否结束 |
 
-`core/debug/refactor/index.ts` 是原有完整模拟场景的旧脚本, 保留已有编辑但新 HTML 不再引用它. `PerformanceObserver.ts` 作为采样工具继续使用. 老 MeshLine/SDFText2D 等历史 HTML 保留在索引的历史区.
+`frameCpuMs` 包含同步阶段和帧末统计, 不等待异步 GPU 读回. `updateCpuMs` 包含插帧和批次同步. `batchUtilization` 先按每批有效顶点数或实例数除以容量, 再做算术平均. 上传字节, 范围数和批次重建数取相邻两次统计的差值, 可能包含拾取工作. `webgl.multiDraw` 只表示扩展可用性.
 
-| HTML / TS 名称 | 自动检查重点                              | 运行环境                               |
-| -------------- | ----------------------------------------- | -------------------------------------- |
-| viewport       | 大坐标换算, project/unproject 往返        | CPU, 不创建 renderer                   |
-| scheduler      | RAF 合并, flush/render 顺序, 连续帧与暂停 | 注入确定性时钟与队列                   |
-| primitives     | 部分 patch, 不可变快照, ID 生命周期       | 注册表/工厂, 无 GPU                    |
-| layers         | 图层顺序, 隐藏, LOD                       | 最小重叠多边形 + GPU                   |
-| resources      | 并发去重, 独立 lease, 取消和最后释放      | ResourceStore, 无图片字体              |
-| batching       | 连续同类合批, 插入异类拆分, 改色局部上传  | 多边形 + 一条线                        |
-| polygons       | 三角形面积, 孔洞, MultiPolygon 区域       | 多边形 + GPU                           |
-| lines          | 虚线实段/间隙, 重复点, 退化路径删除       | 线 + GPU                               |
-| sprite-atlas   | 区域复用, 注销后已有 lease, 图集预览      | Canvas2D, DataTexture, 不创建 renderer |
-| sprites        | 图片透明中心, bounds, 实例变换            | 一张本地 SVG + GPU                     |
-| font-atlas     | 同字复用, 追加 UV 稳定, SDF 页预览        | FontFace/TinySDF/Canvas2D              |
-| text           | 单标签准备, setText 异步布局              | 本地字体 + GPU                         |
-| picking        | 孔洞穿透, bounds, 优先级, 过滤, 异步读回  | 最小 polygon + sprite                  |
-| interaction    | 程序化 owner/part 选择和删除              | 无需真实指针点击                       |
-| motion         | 半程位置/角度, 最短旋转, 令牌释放         | 确定性时钟, 无 GPU                     |
-| composition    | 父矩阵, 跨层归属, 分离和销毁              | 最小多边形与路径                       |
-| debug-gui      | 自动注册, 元数据和代理 setter             | 一个图元 + lil-gui                     |
-| performance    | 静态零属性上传, 单图元更新, 帧摘要        | 同类多边形, `?count=512` 调整负载      |
-| delivery       | 实际公开入口创建和幂等销毁                | 最小设备, 检查后移除 canvas            |
+## 页面构建与独立库的差异
 
-资源页和插帧页空白场景区是正常的, 以右侧结果为准. delivery 页面完成释放检查后不保留 canvas. 所有资源和观察监听均登记清理, pagehide/HMR 时按反序释放.
+[构建脚本](../../package.json) 的 build:core 先按 [tsconfig.core.json](../../tsconfig.core.json) 检查类型, 范围包含 `core/**/*.ts`, 因此也会检查 legacy 和调试源码. Vite 的库入口则是 [core/index.ts](../../core/index.ts). 使用仓库内的 Three.js r170, earcut 和 tiny-sdf, 不复制 public. 业务所需图片和字体 URL 需由宿主提供.
 
-## 验证边界
-
-独立单元的类型检查和多入口构建用于检查模块边界及依赖解析. 页面中的 GPU/字体断言需要具备 WebGL2 和 FontFace 的浏览器实际打开才会执行. 构建成功不等于这些浏览器断言已经通过, 不以 FPS 或 GPU 性能作交付承诺.
-
-项目原有 `typecheck:core` 包含历史迁移错误, 如 `@core/Mixins`, `@core/Sprite2D` 和 `../public` 的旧路径. 现有全量 `build:debug` 会受其影响. 独立单元命令有明确范围, 不掩盖旧脚本错误. 历史页仍需后续按实际需求迁移.
-
-## 本次检查记录
-
-- `typecheck:debug-units` 通过.
-- `build:debug:units` 通过, 输出 19 个独立单元页面和索引.
-- 坐标, 调度, 图元, 资源和插帧共 21 条 CPU 断言通过; 复用已有 7 组几何与生命周期检查通过.
-- 29 个核心文件的注释修改经去除注释后编译比对, 输出 JavaScript 与修改前相同.
-- 全量 `typecheck:core` 修改前后均有 163 条既有错误, 没有新增错误.
-- 未执行浏览器点击验证, 也未在本轮运行字体和 GPU 的浏览器断言.
+当前 core 分支在页面模式的 define 配置之前返回. [.env/vite-env.d.ts](../../.env/vite-env.d.ts) 只声明类型, 无法提供运行时的 `__WEBGUI_DEBUG__`. Viewer 构造时先直接读取此标识符, 即使未开启 GUI, 缺少定义仍可能引发 ReferenceError. 动态导入还可能使 UMD 输出遇到代码分块限制. 排查库交付时先检查编译开关和实际产物. 这里描述配置与风险, 未验证构建结果.

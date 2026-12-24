@@ -7,18 +7,14 @@ import type { PrimitiveRegistry } from "../primitives/PrimitiveRegistry";
 export function comparePaint(a: RenderFeature, b: RenderFeature): number {
   return a.paintKey.layerOrder - b.paintKey.layerOrder || a.paintKey.primitiveOrder - b.paintKey.primitiveOrder || a.paintKey.insertionSequence - b.paintKey.insertionSequence;
 }
-/** 二维图元批处理管理器
- * 将业务层(前端)的逻辑图元转换为可渲染的数据, 按照绘制顺序(Layer)组织批次, 交给对应的渲染机(后端)生成 Mesh, 最终分别构建 colorScene 和 pickScene
- *
- * 1. 组织 RenderFeature 时, 统一应用图层和父变换后排序.
- * 2. 仅把连续同类区段的Mesh交给后端, 最终将 Mesh 按 renderOrder 放入颜色或拾取 Scene. */
+/** 汇总图层和图元状态, 排序后按连续同类区段分批. 模型前后的二维内容分别入场景. */
 export class BatchManager {
-  /** 视频输出场景树 */
+  /** 二维底图. 未接入外部模型时也包含标注. */
   readonly colorScene = new THREE.Scene();
   /** 仅挂接外部场景时使用. 标注在三维模型之后绘制. */
   readonly overlayScene = new THREE.Scene();
   overlayOrder = Infinity;
-  /** 拾取输出场景树 */
+  /** 只绘制候选图元的编号, 不含外部模型. */
   readonly pickScene = new THREE.Scene();
 
   private backends = new Map<PrimitiveKind, PrimitiveRenderBackend>();
@@ -86,6 +82,7 @@ export class BatchManager {
         backend = this.backends.get(kind);
       if (!backend) continue;
       // 仅连续区段合批, 不跨过其他类型的图元破坏画家顺序.
+      // 以区段首个图元标识这段批次. 在段首插入图元可能改变缓存键, 即使总数仍未超出容量.
       const items = backend.build(`${context.pass}:${kind}:${run[0].handle.id}`, run, context);
       for (const item of items) {
         item.object.renderOrder = order++;
@@ -143,7 +140,7 @@ export class BatchManager {
   }
 }
 
-/** 仅作候选裁剪, 最终仍由共享 shader 的 coverage 决定是否命中. */
+/** 计算与世界坐标轴对齐的包围盒, 供聚焦和拾取初筛使用. 最终命中取决于着色器算出的像素覆盖率. */
 export function featureBounds(feature: RenderFeature, scale: number, textRects?: readonly (readonly [number, number, number, number])[]): readonly [Vec2, Vec2] {
   const o = feature.options as any,
     points: Vec2[] = [];

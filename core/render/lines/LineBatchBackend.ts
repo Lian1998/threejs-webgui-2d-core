@@ -98,8 +98,7 @@ function clean(points: readonly Vec2[], closed: boolean): Vec2[] {
   if (closed && result.length > 1 && result[0][0] === result[result.length - 1][0] && result[0][1] === result[result.length - 1][1]) result.pop();
   return result;
 }
-/** 把路径扩展成三角形条带并编码转角, 端点, 宽度和沿线距离.
- * 使用 Mesh 绘制粗线, shader 根据 scale 处理屏幕线宽, 根据距离裁掉虚线间隙. */
+/** 将路径展开为三角形条带, 编码接头与端帽. 累计距离让虚线跨折角连续. */
 export class LineBatchBackend extends MergedBatchBackend {
   readonly kind = "line" as const;
   constructor() {
@@ -186,6 +185,7 @@ export class LineBatchBackend extends MergedBatchBackend {
         ny = my / length,
         dot = nx * b[0] + ny * b[1];
       if (Math.abs(dot) < 1e-8) continue;
+      // 沿角平分线偏移时, 在法线上的投影应等于半线宽. 除以点积还原长度, 尖角过长则改用斜切接头.
       const ratio = 1 / dot,
         limit = o.miterLimit ?? 4;
       const miter: Vec2 = [nx * ratio, ny * ratio];

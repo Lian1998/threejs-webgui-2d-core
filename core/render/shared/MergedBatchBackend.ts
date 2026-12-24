@@ -8,8 +8,7 @@ interface Batch {
   capacity: number;
   features: Map<string, { signature: string; data: VertexData; offset: number }>;
 }
-/** 多边形和线共用的合并几何后端, 将 encode 输出拼入 BufferGeometry.
- * 每批一个 Mesh + RawShaderMaterial, 保留逐图元范围, 内容变化时局部更新 BufferAttribute. */
+/** 线和面共用的抽象基类. 缓存编码结果, 按三角形分块并更新变化的顶点范围. */
 export abstract class MergedBatchBackend implements PrimitiveRenderBackend {
   abstract readonly kind: PrimitiveKind;
   readonly stats: UploadStats = { bytes: 0, ranges: 0, rebuiltBatches: 0 };
@@ -36,6 +35,7 @@ export abstract class MergedBatchBackend implements PrimitiveRenderBackend {
     const maxVertices = 65535; // 三角形边界分块, 每个逻辑图元可映射多个 GPU 片段.
     for (const feature of features) {
       const old = this.encoded.get(feature.handle.id);
+      // 图层透明度会改变最终颜色, 却不改变图元版本. 必须把它也纳入编码缓存键.
       const signature = `${feature.version}:${feature.opacity}:${feature.pickId}`;
       const data = old?.signature === signature ? old.data : this.encode(feature);
       this.encoded.set(feature.handle.id, { signature, data });

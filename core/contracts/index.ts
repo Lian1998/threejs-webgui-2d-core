@@ -11,12 +11,14 @@ export type DirtyKind = "transform" | "style" | "geometry" | "resource" | "order
 export type RenderPassKind = "color" | "pick";
 export type DeepReadonly<T> = T extends (...args: any[]) => any ? T : T extends object ? { readonly [P in keyof T]: DeepReadonly<T[P]> } : T;
 
+/** 局部平面点 [x, y] 对应 Three.js 的 [x, height, -y]. rotation 为绕 +Y 轴的弧度. */
 export interface Transform2D {
   position: Vec2;
   rotation: number;
   scale: Vec2;
   height: number;
 }
+/** visible 按像素覆盖判定. 精灵和文字还允许 bounds 矩形命中. 容差用 CSS 像素, 优先级越大越优先. */
 export interface HitPolicy {
   mode: "visible" | "bounds";
   alphaThreshold: number;
@@ -40,6 +42,7 @@ export type PrimitivePatch<T extends CommonOptions> = Partial<Omit<T, "id" | "tr
   hit?: Partial<HitPolicy>;
 };
 export type PrimitiveEventType = "pointerenter" | "pointerleave" | "select" | "deselect" | "dblclick";
+/** GPU 查询返回指针的地面坐标. 主动选择时使用图元的世界原点, 两者都保留具体部件 ID. */
 export interface PickResult {
   primitiveId: string;
   ownerId?: string;
@@ -54,6 +57,7 @@ export interface PrimitiveEvent {
   hit?: PickResult;
   nativeEvent?: PointerEvent | MouseEvent;
 }
+/** 运动控制器只要求目标能写入位置和朝向, 因此图元和组合设备可共用插帧逻辑. */
 export interface TransformTarget {
   setPosition(position: Vec2): this;
   setRotation(radians: number): this;
@@ -70,6 +74,7 @@ export interface PrimitiveHandle<T extends CommonOptions = CommonOptions> extend
   onDispose(listener: () => void): () => void;
   dispose(): void;
 }
+/** 有效比例区间为 [minScale, maxScale), 相邻图层可在同一阈值切换. */
 export interface LayerOptions {
   id: string;
   order: number;
@@ -158,6 +163,7 @@ export interface TextHandle extends PrimitiveHandle<TextOptions> {
 }
 export type PrimitiveOptions = PolygonOptions | LineOptions | SpriteOptions | TextOptions;
 
+/** 一次申请对应一份独立使用权. 使用结束后调用 release, 其他持有者仍可继续使用. */
 export interface ResourceLease<T> {
   readonly value: T;
   release(): void;
@@ -185,6 +191,7 @@ export interface RenderContext {
   drawingBufferSize: Vec2;
   pick?: { centerCss: Vec2; originPx: Vec2; sizePx: Vec2 };
 }
+/** 单个图元在本次绘制中的有效状态, 已合入图层透明度和父变换. 矩阵由图元缓存, 不应原地修改. */
 export interface RenderFeature {
   handle: PrimitiveHandle<any>;
   options: DeepReadonly<PrimitiveOptions>;
@@ -198,6 +205,7 @@ export interface RenderFeature {
   version: number;
   dirty: ReadonlySet<DirtyKind>;
 }
+/** 后端提交给场景的绘制对象. 一个对象可含多个图元, 同一图元也可能跨批次. */
 export interface RenderItem {
   object: Object3D;
   primitiveIds: readonly string[];

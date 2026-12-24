@@ -6,12 +6,7 @@ export interface PrimitiveChange {
   version: number;
   dirty: ReadonlySet<DirtyKind>;
 }
-/**
- * 图元注册中心:
- * 负责管理图元的身份(id, pickId), 索引(Map), 生命周期, 状态变更和事件通知.
- *
- * 维护 id, pickId(RGB24≈1677.7w) 和 handle 的双向索引, 并合并待通知的脏字段.
- * pickId 可回收, generation 区分不同生命周期, 防止异步读回误命中新对象. */
+/** 维护业务 ID 与拾取编号的索引, 按图元合并变更. 编号复用时递增代数以识别旧读回. */
 export class PrimitiveRegistry {
   private handles = new Map<string, BasePrimitive<any>>();
   private pickMap = new Map<number, BasePrimitive<any>>();
@@ -27,7 +22,7 @@ export class PrimitiveRegistry {
   hitRevision = 0;
   revision = 0;
   constructor(private onError: (error: unknown) => void = (error) => console.error(error)) {}
-  /** 申请 id, pickId, generation */
+  /** 0 留给拾取背景. RGB 三个通道各存 8 位, 最多分配 0xffffff 个非零编号. */
   identity(id?: string): { id: string; sequence: number; pickId: number; generation: number } {
     if (this.disposed) throw new Error("图元注册表已销毁.");
     let sequence = ++this.sequence,
@@ -40,7 +35,7 @@ export class PrimitiveRegistry {
     if (!logicalId || this.handles.has(logicalId)) throw new Error(`图元 ID 重复或无效: ${logicalId}`);
     const pickId = this.freed.pop() ?? this.nextPick++;
     if (pickId > 0xffffff) throw new Error("GPU 拾取 ID 已耗尽.");
-    const generation = (this.pickGenerations.get(pickId) ?? 0) + 1; // pickId如果被回收, gneration+1
+    const generation = (this.pickGenerations.get(pickId) ?? 0) + 1;
     this.pickGenerations.set(pickId, generation);
     return { id: logicalId, sequence, pickId, generation };
   }
@@ -81,7 +76,7 @@ export class PrimitiveRegistry {
   dirtyFor(id: string): ReadonlySet<DirtyKind> {
     return this.pending.get(id) ?? new Set();
   }
-  /** 一次性通知订阅者, 批量触发 changed (供渲染器等订阅者处理) */
+  /** 按图元派发一次合并通知. 事件包含本批变化类别和派发时的版本号. */
   flushChanges(): void {
     const pending = this.pending; // 先换出 pending 队列, 回调中产生的新变更进入下一批通知, 避免遍历时修改当前集合.
     this.pending = new Map();

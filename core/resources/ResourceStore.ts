@@ -44,9 +44,8 @@ function abortError(): Error {
   return error;
 }
 
-/** 异步资源管理器
- * 通过 Entry(资源自身的生命周期) + Waiter(消费者等待加载的生命周期) + Lease(消费者使用资源的生命周期) 三层结构, 将资源的生命周期拆成三个独立维度
- * 同 key 并发加载共享, 消费者等待可独立取消, 资源使用权独立计数, 最后一个引用释放后自动销毁, 迟到的异步结果不会重新激活已关闭的资源  */
+/** 同一资源键共享一个加载任务 (Entry). 每个等待者 (Waiter) 可以独立取消.
+ * 加载成功后各自取得租约 (Lease). 正常使用时, 等待者和引用均归零才关闭条目. */
 export class ResourceStore {
   /** 保证异步加载去重(同key值只执行一次loader) */
   private readonly entries = new Map<string, Entry<unknown>>();

@@ -26,6 +26,7 @@ export async function layoutText(options: DeepReadonly<TextOptions>, atlas: Glyp
   if (!options.text) return { size: [0, 0], rect: [0, 0, 0, 0], glyphs: [], leases: [], fontSize: options.fontSize };
   const text = options.text.replace(/\r\n?/g, "\n").replace(/\t/g, "    ");
   const characters = [...new Set([...text].filter((character) => character !== "\n"))];
+  // 重复字符只申请一次. 等全部请求结束才能在部分失败时收回每一份成功的租约.
   const results = await Promise.allSettled(characters.map((character) => atlas.acquire(options.font, character)));
   const leases: ResourceLease<GlyphRegion>[] = [];
   let error: unknown;

@@ -23,6 +23,7 @@ function intersects(a: Vec2, b: Vec2, c: Vec2, d: Vec2): boolean {
   return (cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0) || onSegment(a, b, c) || onSegment(a, b, d) || onSegment(c, d, a) || onSegment(c, d, b);
 }
 function inside(point: Vec2, ring: readonly Vec2[]): boolean {
+  // 从待测点向右作水平射线. 每穿过一条边就翻转内外状态, 边的两个端点只计一端以免重复.
   let result = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const a = ring[i],
@@ -55,6 +56,7 @@ export function triangulatePolygonGeometry(geometry: PolygonGeometry, robust = t
       if (holes.length) throw new Error("没有外环的孔洞无效.");
       continue;
     }
+    // 逐对检查边的代价随边数平方增长. 此开关控制额外的拓扑检查, 基本坐标和退化检查始终执行.
     if (robust) {
       const rings = [outer, ...holes];
       for (let ri = 0; ri < rings.length; ri++) {
@@ -74,6 +76,7 @@ export function triangulatePolygonGeometry(geometry: PolygonGeometry, robust = t
     }
     const vertices = [...outer, ...holes.flat()],
       starts: number[] = [];
+    // earcut 的孔洞起点按顶点计数. 输出索引相对于本外环, 合并多个区域时还要加上 base.
     let offset = outer.length;
     for (const hole of holes) {
       starts.push(offset);

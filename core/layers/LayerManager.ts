@@ -2,7 +2,7 @@ import type { DeepReadonly, LayerOptions } from "../contracts";
 import { copyValue, finite } from "../primitives/PrimitiveHandle";
 import type { PrimitiveRegistry } from "../primitives/PrimitiveRegistry";
 
-/** 单层状态的受控入口, 更新后让 LayerManager 提升 revision 并触发重绘. */
+/** 保存单层配置, 先验证合并结果再通知管理器. 删除图层请走 LayerManager.remove. */
 export class LayerHandle {
   private disposed = false;
   constructor(
@@ -43,8 +43,7 @@ function validateLayer(o: LayerOptions): void {
     }
   if (o.minScale !== undefined && o.maxScale !== undefined && o.minScale >= o.maxScale) throw new Error("图层 scale 区间无效.");
 }
-/** 逻辑图层索引, 计算显隐, LOD, 透明度和画家顺序.
- * 图层不是 Three.Group, order 也不编码为物理高度, 由 BatchManager 统一排序. */
+/** 按当前比例计算图层的有效显隐, 透明度和拾取开关. 删除非空层时检查处置策略. */
 export class LayerManager {
   private layers = new Map<string, LayerHandle>();
   private listeners = new Set<() => void>();

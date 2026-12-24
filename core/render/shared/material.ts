@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { ColorInput, RenderContext } from "../../contracts";
 
+// 先将裁剪坐标换为完整画布的物理像素, 再映射到目标窗口. 颜色使用整幅画布, 拾取只取局部.
 export const vertexPass = /* glsl */ `
 uniform vec2 uCssSize;
 uniform vec2 uBufferSize;
@@ -13,6 +14,7 @@ vec4 cropClip(vec4 clip) {
 }
 `;
 
+// 两种绘制共用透明度. 颜色转为 sRGB, 拾取直接输出编号, 避免颜色转换改变任一字节.
 export const fragmentPass = /* glsl */ `
 precision highp float;
 uniform bool uPickPass;
@@ -92,6 +94,7 @@ export function pickComponents(id: number): readonly [number, number, number] {
 /** 只上传变更的连续元素范围, 相邻更新由 Three.js r170 在提交时合并. */
 export function updateAttribute(attribute: THREE.BufferAttribute | THREE.InstancedBufferAttribute, offset: number, values: ArrayLike<number>): number {
   const array = attribute.array as Float32Array;
+  // 先舍入到缓冲区使用的单精度. 直接用双精度比较, 0.1 等值会被反复判为变化.
   let changed = false;
   for (let i = 0; i < values.length; i++)
     if (array[offset + i] !== Math.fround(values[i])) {

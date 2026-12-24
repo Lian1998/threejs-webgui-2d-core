@@ -38,8 +38,7 @@ void main(){
   writeColor(vec4(vColor.rgb, vColor.a * coverage));
 }
 `;
-/** 对外环和孔洞做 earcut 剖分, 再通过有效 Matrix4 编码世界坐标顶点.
- * 继承 MergedBatchBackend 合并三角形, 一个业务多边形不对应一个独立 Mesh. */
+/** 将带孔区域剖分为三角形, 按有效矩阵转换顶点并写入填充参数. */
 export class PolygonBatchBackend extends MergedBatchBackend {
   readonly kind = "polygon" as const;
   private triangulations = new WeakMap<object, Triangulation>();
@@ -48,6 +47,7 @@ export class PolygonBatchBackend extends MergedBatchBackend {
   }
   encode(feature: RenderFeature): VertexData {
     const options = feature.options as DeepReadonly<PolygonOptions>;
+    // 剖分只依赖局部几何. 移动或换色时复用索引, 世界坐标在下面逐顶点重算.
     let triangulation = this.triangulations.get(options.geometry);
     if (!triangulation) {
       triangulation = triangulatePolygonGeometry(options.geometry as PolygonGeometry);

@@ -112,6 +112,7 @@ export class SpriteAtlas {
     if (!entry.references) this.releaseEntry(entry);
   }
 
+  // 只标记本次用到的脏页. 新增一个区域也按整页字节数统计, 其余脏页留待后续绘制.
   flush(usedTextures?: ReadonlySet<THREE.Texture>): number {
     let bytes = 0;
     for (const page of this.pages)

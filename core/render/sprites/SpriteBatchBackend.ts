@@ -7,8 +7,7 @@ interface PreparedSprite {
   imageId: string;
   lease: ResourceLease<SpriteRegion>;
 }
-/** 将已就绪的 SpriteRegion 和 handle 状态转为 QuadInstance, 按连续纹理页分批.
- * prepare 用请求 token 丢弃迟到图片, build 复用 QuadBatch, remove 释放区域 lease. */
+/** 为图元持有图片区域租约, 将连续同页的精灵交给同一实例批次. */
 export class SpriteBatchBackend implements PrimitiveRenderBackend {
   readonly kind = "sprite" as const;
   readonly stats: UploadStats = { bytes: 0, ranges: 0, rebuiltBatches: 0 };
@@ -28,6 +27,7 @@ export class SpriteBatchBackend implements PrimitiveRenderBackend {
     if (this.prepared.get(handle.id)?.imageId === imageId && !this.pending.has(handle.id)) return Promise.resolve();
     const existing = this.pending.get(handle.id);
     if (existing?.imageId === imageId) return existing.promise;
+    // 快速切换 A -> B -> A 时图片名会重复. 逐次比较请求身份, 避免第一次 A 覆盖最后一次结果.
     const token = {};
     const promise = this.atlas
       .acquire(imageId)

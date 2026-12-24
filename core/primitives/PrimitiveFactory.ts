@@ -3,7 +3,7 @@ import type { LayerManager } from "../layers/LayerManager";
 import { BasePrimitive, type PrimitiveContext } from "./PrimitiveHandle";
 import { PrimitiveRegistry } from "./PrimitiveRegistry";
 
-/** 多边形业务 API, setGeometry/setFill 统一进入 BasePrimitive.update. */
+/** 接收外环, 孔洞和填充更新. 通过基类校验后交给多边形后端编码. */
 export class PolygonPrimitive extends BasePrimitive<PolygonOptions> implements PolygonHandle {
   setGeometry(geometry: PolygonGeometry): this {
     return this.update({ geometry });
@@ -12,7 +12,7 @@ export class PolygonPrimitive extends BasePrimitive<PolygonOptions> implements P
     return this.update({ fill });
   }
 }
-/** 路径业务 API, 线宽和路径变化交给线后端编码, 不直接操作 Three.Line. */
+/** 分别修改路径和样式. 点列变化标记几何变更, 线宽变化标记样式变更. */
 export class LinePrimitive extends BasePrimitive<LineOptions> implements LineHandle {
   setPoints(points: readonly Vec2[]): this {
     return this.update({ points });
@@ -24,7 +24,7 @@ export class LinePrimitive extends BasePrimitive<LineOptions> implements LineHan
     return this.update({ width });
   }
 }
-/** 精灵业务 API, 图片资源通过 ready 等待, 实际绘制由实例化四边形完成. */
+/** 以图片 ID 关联图集. 换图会启动异步准备, 尺寸和着色可独立更新. */
 export class SpritePrimitive extends BasePrimitive<SpriteOptions> implements SpriteHandle {
   setImage(image: string): this {
     return this.update({ image });
@@ -36,14 +36,13 @@ export class SpritePrimitive extends BasePrimitive<SpriteOptions> implements Spr
     return this.update({ tint });
   }
 }
-/** 标签业务 API, setText 触发异步布局准备, ready 代表最新准备任务完成. */
+/** 更新标签内容并触发布局. ready() 返回调用时记录的准备任务. */
 export class TextPrimitive extends BasePrimitive<TextOptions> implements TextHandle {
   setText(text: string): this {
     return this.update({ text });
   }
 }
-/** 注入注册表, 图层验证, 资源准备和 invalidate 的创建入口.
- * 创建 handle 后立即登记逻辑身份, 图片/文字在后端异步 prepare, 不为每个 handle 创建 Mesh. */
+/** 分配身份并构造图元, 将变更接入注册表和帧调度器. 图片与文字另行准备资源. */
 export class PrimitiveFactory {
   private context: PrimitiveContext;
   constructor(
@@ -89,18 +88,16 @@ export class PrimitiveFactory {
     const identity = this.registry.identity(options.id); // 申请图元槽位
     let handle: H;
     try {
-      handle = new constructor(kind, options, identity, this.context); // 用图元的实现类构造图元
+      handle = new constructor(kind, options, identity, this.context);
     } catch (error) {
       this.registry.releaseIdentity(identity); // 如果构造失败就归还图元槽位
       throw error;
     }
-    this.registry.add(handle); // 注册图元
-    this.invalidate(); // 标脏
+    this.registry.add(handle);
+    this.invalidate();
 
-    // 如果是精灵或文字, 那么调用对应backend的prepare函数
+    // 启动异步准备后立即返回句柄. 首次资源尚未就绪时, 后端会跳过该图元.
     if (kind === "sprite" || kind === "text") {
-      // core/render/sprites/SpriteBatchBackend.ts
-      // core/render/text/TextBatchBackend.ts
       this.prepareHandle(handle);
     }
     return handle;
@@ -108,6 +105,7 @@ export class PrimitiveFactory {
   private prepareHandle(handle: BasePrimitive<any>): void {
     const promise = this.prepare(handle).then(
       () => {
+        // 资源就绪后更新版本并请求重绘. 标记 style 可以避开再次触发 prepare 的分支.
         if (!handle.disposed) handle.touch("style");
       },
       (error) => {

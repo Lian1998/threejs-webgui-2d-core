@@ -43,8 +43,7 @@ function sameValue(a: unknown, b: unknown): boolean {
   return keys.length === Object.keys(b).length && keys.every((key) => sameValue(a[key], b[key]));
 }
 
-/** 稳定的业务 handle, 保存经过校验的不可变选项, 事件和生命周期.
- * 不拥有 Mesh. update 按字段分类脏状态, Matrix4 在渲染侧读取时才按需重算. */
+/** 持有只读选项, 事件和生命周期. 变换改变时延迟重算矩阵, 供颜色和拾取共用. */
 export class BasePrimitive<T extends PrimitiveOptions = PrimitiveOptions> implements PrimitiveHandle<T> {
   readonly id: string;
   readonly kind: PrimitiveKind;
@@ -99,7 +98,7 @@ export class BasePrimitive<T extends PrimitiveOptions = PrimitiveOptions> implem
   getOptions(): DeepReadonly<T> {
     return this.options as DeepReadonly<T>;
   }
-  /** 先构造并校验候选状态, 成功后才替换快照; transform/hit 合并子字段, 其余字段替换. */
+  /** 先构造并校验候选状态, 成功后才替换快照. transform/hit 合并子字段, 其余字段替换. */
   update(patch: PrimitivePatch<T>): this {
     this.assertAlive();
     if ("id" in patch) throw new Error("图元 ID 创建后不可修改.");
@@ -111,10 +110,11 @@ export class BasePrimitive<T extends PrimitiveOptions = PrimitiveOptions> implem
       transform: { ...this.options.transform, ...copyValue(patch.transform ?? {}) },
       hit: { ...this.options.hit, ...copyValue(patch.hit ?? {}) },
     } as T;
-    this.validate(candidate, keys); // 对新update的属性进行校验
+    this.validate(candidate, keys);
     const changed = [...keys].filter((key) => !sameValue(this.options[key], candidate[key]));
     if (!changed.length) return this;
     this.options = freezeValue(candidate) as T;
+    // 分类决定是否要重新准备图片或文字. 后端仍会通过 version 识别样式等其他变化.
     const dirty = new Set<DirtyKind>();
     for (const key of changed) {
       if (key === "transform") {

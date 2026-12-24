@@ -1,81 +1,77 @@
 # 渲染后端与资源链路
 
-## BatchManager 统一顺序
+[返回导读](README.md) | [类与职责](05-classes.md)
 
-`BatchManager.features` 将 handle 选项, 有效 Matrix4, 图层透明度, 显隐, pickable 和 paintKey 合并为 RenderFeature. 颜色顺序按 `(layer.order, primitive.order, insertionSequence)` 升序, 后绘制覆盖先绘制. 物理 height 不承担图层排序职责.
+## 顺序决定哪些图元可以合批
 
-`build` 排序后只把连续同类区段交给后端. 例如 Polygon A, Polygon B 可合批; Polygon A, Line C, Polygon B 必须保留三个区段. 同类后端还可能按纹理页或容量继续拆分.
+合批指多个图元共享一次绘制提交. [BatchManager.features](../../core/batches/BatchManager.ts) 遍历注册表, 为每个图元组装 RenderFeature, 包含选项快照, 有效矩阵, 透明度, 命中策略和排序键. 图层和图元透明度相乘, 不可见或最终透明度为零的项被排除. 拾取查询的图层筛选只影响 pickable.
 
-每个 RenderItem 的 object 被赋予递增 renderOrder 并加入 colorScene/pickScene. 公共 `createBatchMaterial` 使用 RawShaderMaterial/GLSL3, transparent=true, depthTest=false, depthWrite=false, 避免默认 opaque/transparent 分桶和深度遮挡改变 2D 画家顺序.
+`build` 对颜色按图层 order, 图元 order, 插入序号依次升序排列. 这就是画家顺序, 后画的内容覆盖或混合到前面的内容上. 拾取先按 priority 升序排, 同优先级再按画家顺序排. 二维材质关闭深度测试和深度写入, 高度影响投影位置, 前后关系由绘制顺序决定.
 
-| 用户 API                 | 处理链                                                                     | Three.js 最终对象                                                       |
-| ------------------------ | -------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| addPolygon / setGeometry | PolygonPrimitive -> PolygonBatchBackend.encode -> MergedBatchBackend       | Mesh + BufferGeometry + BufferAttribute + RawShaderMaterial             |
-| addLine / setPoints      | LinePrimitive -> LineBatchBackend.encode -> MergedBatchBackend             | Mesh + BufferGeometry + BufferAttribute + RawShaderMaterial             |
-| addSprite / setImage     | SpritePrimitive -> SpriteAtlas -> SpriteBatchBackend -> QuadBatch          | Mesh + InstancedBufferGeometry + InstancedBufferAttribute + DataTexture |
-| addText / setText        | TextPrimitive -> layoutText -> GlyphAtlas -> TextBatchBackend -> QuadBatch | Mesh + InstancedBufferGeometry + InstancedBufferAttribute + DataTexture |
-
-这套新后端没有统一使用 Three.InstancedMesh 或 BatchedMesh. 逻辑图元也不是 Three.Object3D 子类.
-
-## 多边形
-
-`triangulatePolygonGeometry` 清理重复闭合点和环方向, 分别处理每个独立 polygon, 外环与其 holes 一起交给 earcut. MultiPolygon 的后续区域不能当作前一区域的孔洞. debug 下额外检查不合法环和孔洞关系.
-
-`PolygonBatchBackend.encode` 缓存三角剖分, 应用 feature.matrix, 输出三角形 position, aColor, aPickColor 和 hit 参数. 合并后端使用非索引三角形缓冲, 每个顶点保留所属图元的颜色和 pick ID.
-
-`MergedBatchBackend` 缓存 feature 签名和范围. 拓扑数量变化会使后续图元偏移变化, 但不一定需要扩容. 容量不足才按 2 的幂新建 BufferGeometry. 普通改色或变换使用 `updateAttribute`, 通过 `addUpdateRange` 和 `needsUpdate` 请求局部上传. Three.js 最终向 GPU 提交缓冲更新.
-
-## 粗线和虚线
-
-`LineBatchBackend.encode` 清理重复点, 沿变换后的路径生成三角形条带及端点/转角数据. 这里绘制的是 Mesh, 不依赖 WebGL 原生线宽.
-
-aOffset 与 aWidth 在顶点 shader 中扩展线宽. widthMode=screen 时按 uScale 换算, 缩放视口时仍维持 CSS 像素宽度. widthMode=world 时使用世界宽度. 路径上的 aDistance 与 aDash 在片元 shader 中决定实段或间隙, 同时参与颜色与拾取覆盖.
-
-当前 join 类型是 miter/bevel, cap 类型以 contracts 为准. 不应把规划中的可选能力写成现有实现已支持的 API.
-
-## 图片与精灵
+例如排序后有 5 个精灵和 1 条线, 字母代表图片所在纹理页.
 
 ```text
-resources.sprites.register({id,url})
-  -> Viewer.registerImage
-  -> SpriteAtlas.register / acquire
-  -> ResourceStore.acquire 图片解码资源
-  -> fetch + ImageBitmap + Canvas2D 打包
-  -> 多页 DataTexture + SpriteRegion(uv,page,bindingKey)
-addSprite / setImage
-  -> SpriteBatchBackend.prepare 获取区域 lease
-  -> build 按连续纹理页分组
-  -> QuadBatch.sync 写入实例属性
+精灵 A, 精灵 A, 精灵 B, 精灵 A, 线, 精灵 A
+[ A A ] [ B ] [ A ] [ 线 ] [ A ]
 ```
 
-注册时 Viewer 持有预加载 lease, 各图元后端还持有自己的区域 lease. unregister 阻止后续 acquire, 已有图元不会立即失去图片. 释放图元/Viewer 时分别回收引用. 页和 UV 采用追加分配, 不会因新图片进入而重排已有 UV.
+假设资源都已就绪且容量足够, 这里有 5 个批次. BatchManager 先按连续类型分段, 精灵后端再按相邻纹理页分组. 把所有 A 移到一起会改变遮挡. 相邻图层也可能合批, 前提是类型与后端条件相容且没有跨越模型分界.
 
-`QuadBatch` 的基础几何只有一个四边形, 每实例记录 aMatrix, aRect, aUv, aColor, aPick, aHit 和样式. 设置 instanceCount 决定有效数量. 更新姿态不需要复制四边形基础顶点.
+每段的键包含 pass, 类型和首个图元 ID. 后端从 `beginFrame` 开始记录用到的批次, `endFrame` 回收本次绘制路径未复用的批次. 颜色和拾取各自维护绘制对象. 从场景移除对象与释放几何和材质是两步操作.
 
-图片纹理保存半浮点预乘数据. shader 取样后还原直通 RGB 并应用 tint/opacity. 透明区域的 alpha 同时用于 ID pass, 可见像素拾取不会把整张图片矩形都当作实心.
+## 二维与模型如何穿插
 
-## 字体, SDF 与标签
+[Viewer.setModelScene](../../core/Viewer.ts) 接收外部场景和分界顺序. [港口模型](../../src-2dmapv3/models/portModels.ts) 传入 `Order.Status`. 分界值比较的是图层顺序, 图元自身的 order 不参与分界.
 
-```text
-resources.fonts.register
-  -> GlyphAtlas.register -> FontStore.register / acquire
-  -> ResourceStore -> fetch 字体 -> FontFace.load -> document.fonts.add
-addText / setText
-  -> TextBatchBackend.prepare
-  -> layoutText 按需申请字形
-  -> GlyphAtlas.acquire -> TinySDF -> 单通道 DataTexture
-  -> 布局行, advance, bearing, anchor, padding
-  -> 字形/背景 QuadInstance -> QuadBatch
-```
+| 顺序 | 场景 | 内容 |
+| --- | --- | --- |
+| 1 | colorScene | 分界以下的二维图元 |
+| 2 | modelScene | 保留已有颜色, 清深度后以同一相机绘制外部模型 |
+| 3 | overlayScene | 图层顺序大于等于分界的标注, 非空时再清深度绘制 |
 
-FontStore 按 Viewer 分配内部 family, 避免相同业务字体名在 document.fonts 中相互覆盖. coverage/fallbackIds 由字体资源声明, 缺字处理和页容量回退由 GlyphAtlas 执行. 修改文本会申请所需字形, 不重新布局其他无变化的标签.
+省略分界时默认为 Infinity. `setModelScene(null)` 解除挂接. 模型只参与颜色绘制, 二维 pickScene 不检查模型遮挡.
 
-`layoutText` 将字形 SDF 的采样边距和字符 advance 区分. 标签自己的 padding 是另一个概念. 排版结果含字形 rect, 整体 rect 和 leases. TextBatchBackend 在新布局准备成功后释放旧布局引用, 并通过 token 拒绝迟到结果.
+## 线和面的顶点合并
 
-一个标签的背景和字形可占多个实例/纹理批次, 都写入同一逻辑 pickId. 空格没有字形墨迹时 visible 模式不会凭空命中, bounds 模式可以采用整体布局范围.
+[MergedBatchBackend](../../core/render/shared/MergedBatchBackend.ts) 接收各子类编码的属性数组. 它以图元 ID 查缓存, 再对比版本, 有效透明度和拾取编号. 例如只调图层透明度, 图元版本没变, 编码仍需刷新.
 
-## 上传统计的含义
+每块最多 65535 个顶点, 正好是 3 的倍数, 大图元也可以沿三角形边界切开. 容量不足时按 2 的幂分配新缓冲. 容量够时先对比片段签名和顶点偏移, 再通过 [updateAttribute](../../core/render/shared/material.ts) 按单精度比较具体属性. 删除前面的图元会移动后面片段的偏移, 即使内容未变也可能需要重新写入.
 
-后端 stats 是累计缓冲写入/请求上传字节和范围, ViewerStats 转换为逐帧差值. 扩容会计入整块容量, 静态重复提交应无新增属性上传. 纹理更新按图集页计量, 不保证只传一个字符或图片的小矩形.
+### 多边形与斜线填充
 
-`frameCpuMs` 是 CPU 提交链的时间, 不是 GPU 真实执行时间. draw calls 由 renderer.info 统计. 不应把局部属性上传量等同于完整显存占用, 或把 CPU 帧时间直接当作显卡耗时.
+[triangulatePolygonGeometry](../../core/primitives/polygons/triangulate.ts) 去除连续重复点与重复闭合点, 统一外环和孔洞方向. robust 开启时还检查自交, 孔洞位置和环间相交. 每个外环和它的孔单独传给 earcut, 孔洞起始位置以顶点为单位. 合并多个区域时把局部索引加上已有顶点数.
+
+[PolygonBatchBackend](../../core/render/polygons/PolygonBatchBackend.ts) 用几何对象作为 WeakMap 的键缓存剖分结果. 改变姿态仍能复用局部三角形. `fillPattern: "hatch"` 把屏幕坐标投影到斜线的法线方向, 用周期余数算到最近条纹的距离. 间距默认 6 CSS 像素, 最小 3. 拾取时先补回窗口偏移, 让斜线空隙和画面一致.
+
+### 粗线, 虚线和方框线
+
+[LineBatchBackend](../../core/render/lines/LineBatchBackend.ts) 沿路径计算方向, 垂直方向和累计距离. 相邻线段共享接头. miter 沿角平分线延长两侧直到相交, 超出 miterLimit 时用 bevel 削平尖角. 圆端帽用额外三角形补齐.
+
+线宽和虚线长度可以分别指定 screen 或 world. 未指定 linePattern 时根据 dash 是否存在选择虚线或实线. 虚线沿整条路径累计距离, 转弯不重启图案. 远处多个周期挤进一个像素时按实段比例平滑显示. box 模式周期性绘制空心框和连接线.
+
+## 图片与文字的实例绘制
+
+[QuadBatch](../../core/render/sprites/QuadBatch.ts) 用 Mesh 和 InstancedBufferGeometry 让多个实例共享同一个四边形. 每个实例保存变换矩阵, 局部矩形, 纹理坐标 (UV), 颜色和命中参数. `instanceCount` 控制实际绘制数, 一个批次最多 16384 个实例. 文字中的多个字形会占多个实例.
+
+### 图片从注册到采样
+
+1. `viewer.resources.sprites.register` 向 [SpriteAtlas](../../core/resources/SpriteAtlas.ts) 注册来源, Viewer 还持有一份预加载租约. 租约代表调用方对资源的一次使用权.
+2. 图片解码后写入图集, 即把多张小图放在同一纹理页. 像素转为线性颜色并预乘透明度后存入半浮点纹理, 避免插值时透明边缘的黑色污染可见区域.
+3. [SpriteBatchBackend.prepare](../../core/render/sprites/SpriteBatchBackend.ts) 为图元取得区域租约. 快速换图时校验请求身份, 迟到的结果直接释放. 成功换入新区域后才释放旧租约.
+4. 绘制时采样并还原颜色, 再乘 tint. 注销图片会释放预加载引用并阻止新申请, 已有精灵仍能持有原区域.
+
+底层 [ResourceStore](../../core/resources/ResourceStore.ts) 按键共享加载任务. 取消一个等待者不会中止其他人的请求. 等待者和使用引用全部离开后关闭条目, 无法中止的迟到结果也由释放函数回收.
+
+### 字体, 字形与标签
+
+[FontStore](../../core/resources/FontStore.ts) 加载 FontFace 并注册到 document.fonts. [GlyphAtlas](../../core/resources/GlyphAtlas.ts) 按声明的 coverage 和 fallbackIds 寻找字体. 未提供 coverage 时默认允许尝试当前字体. 明确缺字且候选不可用时走占位符逻辑.
+
+TinySDF 生成单通道有符号距离场 (SDF), 每个采样值表示相对字形边缘的位置. 着色器通过两个阈值区分填充和描边, 用 fwidth 估算一个像素内的变化量以平滑边缘. 字体的 emboldenEm 调整笔画粗细, 不改变字符前进距离.
+
+[layoutText](../../core/render/text/layoutText.ts) 对当前标签的不同字符各申请一次字形. 等所有请求结束后统一处理失败, 避免遗漏已取得的租约. 排版用 advance 表示写完当前字符后笔尖前进的距离, 再计入字距, 换行, 对齐, 内边距和锚点. SDF 采样留白不计入 advance.
+
+[TextBatchBackend](../../core/render/text/TextBatchBackend.ts) 依据布局签名复用任务. 改颜色可复用排版, 改文字或字号会触发新布局. 背景先于字形提交, 尽量复用首个字形的纹理页. 所有实例共享标签的 pickId. 矩形拾取模式只提交一个布局矩形.
+
+## 上传统计怎么读
+
+属性首次分配按容量计数, 后续按请求更新的属性范围计数. 图片和字形图集只刷新用到的脏页, 每页按完整字节数计入. 因此新增一个字可能产生整页上传. `uploadedBytes` 是后端记账值, 驱动实际传输量与 GPU 执行时间需要另行测量. 统计的时间范围见 [调试导读](04-debug.md).

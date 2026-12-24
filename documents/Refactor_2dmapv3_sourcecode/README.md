@@ -1,35 +1,48 @@
 # core 源码导读
 
-本文按当前源码解释调用链. `prompts/00-20` 是规划和验收依据, 其中的类型草案及旧路径不能替代实际实现.
+这里跟踪 v3 的 [core/index.ts](../../core/index.ts). 从 [2dmapv3.html](../../multi-pages/2dmapv3.html) 进入 [main.ts](../../src-2dmapv3/main.ts), 在 [startMap](../../src-2dmapv3/index.ts) 找到业务创建 Viewer, 注册字体, 初始化图层和挂接模型开关的位置. v2 使用的 `core/legacy/` 与本导读分开维护.
 
-建议从 [整体链路](./01-runtime.md) 读起, 再看 [渲染与资源](./02-rendering.md), [拾取和设备](./03-interaction.md), 最后用 [独立调试指南](./04-debug.md) 对照源码.
+## 从问题开始读
 
-当前公开入口是 [core/index.ts](../../core/index.ts).
+| 想弄清的问题 | 阅读路径 |
+| --- | --- |
+| 改了位置, 什么时候能看到? 倾斜时怎样换算坐标? | [01 运行时](01-runtime.md) |
+| 为什么一层会产生多个批次? 新增一个字会上传多少数据? | [02 渲染与资源](02-rendering.md) |
+| 点到了哪个部件? 设备如何平滑移动并带动标签? | [03 拾取与交互](03-interaction.md) |
+| 面板怎么开? 统计怎么读? 哪些调试入口还有效? | [04 调试](04-debug.md) |
+| 某个类在哪个文件, 负责哪些状态? | [05 类与职责](05-classes.md) |
+| 当前有哪些潜在问题, 应先检查什么? | [06 潜在问题](06-risks.md) |
+| 迁移业务时哪些 API 容易误用, 哪些能力值得补齐? | [07 业务开发体验与 API 建议](07-business-api.md) |
 
-| 规划          | 实际实现                                                            | 主要职责                                             | 底层依赖                                             |
-| ------------- | ------------------------------------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------- |
-| 00 公共契约   | `core/contracts/index.ts`                                           | Options, Handle, RenderFeature, RenderContext 等边界 | 类型, 无运行时 GPU                                   |
-| 01 离线工程   | `vite.config.ts`, `libs`                                            | 本地 r170 别名, HTML 多入口                          | Vite, 本地 Three.js                                  |
-| 02 坐标与视口 | `LocalCoordinateAdapter`, `Viewport2D`, `OrthographicCameraAdapter` | 单位适配, CSS/DPR, 平移缩放, 屏幕换算                | OrthographicCamera, Vector3                          |
-| 03 帧调度     | `FrameScheduler`                                                    | 同帧合并, 持续动画令牌, 暂停恢复                     | RAF, 不直接调用 Three.js                             |
-| 04 图元       | `PrimitiveFactory`, `BasePrimitive`, `PrimitiveRegistry`            | 稳定 API, 校验, 身份和脏状态                         | Matrix4, Quaternion, Vector3                         |
-| 05 图层       | `LayerHandle`, `LayerManager`                                       | 显隐, 透明度, LOD, 顺序                              | 逻辑状态, 不创建 Group                               |
-| 06 资源       | `ResourceStore`, `ResourceLease`                                    | 加载去重, 取消, 引用释放                             | 注入 loader/disposer                                 |
-| 07 合批       | `BatchManager`, `MergedBatchBackend`, `QuadBatch`                   | 有序分批, 缓冲更新, 扩容                             | Scene, Mesh, BufferGeometry, InstancedBufferGeometry |
-| 08 多边形     | `PolygonBatchBackend`, `triangulatePolygonGeometry`                 | 外环, 孔洞和多区域三角剖分                           | earcut, BufferAttribute                              |
-| 09 线         | `LineBatchBackend`                                                  | 路径扩展, 端点, 转角, 虚线                           | Mesh, RawShaderMaterial                              |
-| 10 图片图集   | `SpriteAtlas`                                                       | 图片加载和稳定 UV                                    | ImageBitmap, Canvas2D, DataTexture                   |
-| 11 精灵       | `SpriteBatchBackend`                                                | 图片区域转换为实例                                   | QuadBatch                                            |
-| 12 字体图集   | `FontStore`, `GlyphAtlas`                                           | 字体加载, fallback, SDF 和度量                       | FontFace, TinySDF, DataTexture                       |
-| 13 文字       | `layoutText`, `TextBatchBackend`                                    | 排版, 背景, 字形实例                                 | QuadBatch                                            |
-| 14 拾取       | `GpuPicker`                                                         | 小区域 ID pass 和读回                                | WebGLRenderTarget, WebGLRenderer                     |
-| 15 交互       | `InteractionController`                                             | hover, selection, owner/part 事件                    | DOM, picker, scheduler                               |
-| 16 插帧       | `MotionController`, 内部 `MotionBinding`                            | latest/timestamped, 位置与最短角度插值               | 共享 FrameScheduler                                  |
-| 17 组合       | `EntityRegistry`, `EntityView`                                      | 跨图层部件和父变换                                   | Matrix4, 无场景树 Group                              |
-| 18 GUI        | `DebugField`, `DebugRegistry`, `DebugProxy`, `DebugGUIManager`      | 元数据, 实例注册, 代理编辑                           | lil-gui                                              |
-| 19 性能       | `core/debug/refactor/PerformanceObserver.ts`                        | 观察真实帧, 滚动采样和摘要                           | ViewerStats, 无额外 RAF                              |
-| 20 交付       | `core/index.ts`, `core/examples/SimulatedDevice.ts`                 | API 导出和业务组合示例                               | Viewer2D                                             |
+## 跟一条线走完一帧
 
-阅读顺序: `Viewer2D` 构造器 -> `PrimitiveFactory.create` -> `BasePrimitive.update` -> `FrameScheduler.run` -> `BatchManager.build` -> 对应后端 `build/encode` -> `Viewer2D.renderColor`.
+下面的示例适合放在有明确宽高的独立容器中. 在现有业务里可以直接复用已有 viewer. 默认图层由 Viewer 创建.
 
-当前源码中 `core/legacy` 是历史模块, 新渲染链不会自动使用旧 MeshLine/Sprite2D/SDFText2D. 老示例里尚有迁移前的别名, `SimulatedDevice.ts` 也仍引用已不存在的 `../public`. 本次独立单元使用实际存在的入口, 不加载这些旧示例.
+```ts
+import { Viewer } from "@core/index";
+
+export function showRoute(container: HTMLElement) {
+  const viewer = new Viewer({ container, scale: 10 });
+  const route = viewer.primitives.addLine({
+    id: "route-1",
+    layer: "default",
+    points: [[-8, 0], [0, 3], [8, 0]],
+    color: "#1264ad",
+    width: 4,
+    widthMode: "screen",
+  });
+  route.on("select", () => route.setColor("#cc5500"));
+  route.setPosition([1, 0]);
+  return () => viewer.dispose();
+}
+```
+
+1. [PrimitiveFactory](../../core/primitives/PrimitiveFactory.ts) 创建并登记线的句柄. 句柄是业务可以持续持有的对象, 即使渲染批次拆分或重建, 仍能用它改色.
+2. [FrameScheduler](../../core/scheduler/FrameScheduler.ts) 合并创建和移动产生的刷新请求. [Viewer](../../core/Viewer.ts) 在下一帧收集最新状态.
+3. [BatchManager](../../core/batches/BatchManager.ts) 按绘制顺序组织区段. [LineBatchBackend](../../core/render/lines/LineBatchBackend.ts) 把折线展开为三角形, 和相邻的线共享绘制对象.
+4. 点击时 [GpuPicker](../../core/picking/GpuPicker.ts) 在指针附近另画一次编号. [InteractionController](../../core/interaction/InteractionController.ts) 根据命中结果切换选择, 回调里的改色再次进入第 2 步.
+5. 宿主卸载时调用返回的清理函数. 如果只想删除这条线, 在持有句柄的位置调用 `route.dispose()`.
+
+## 阅读边界
+
+[contracts](../../core/contracts/index.ts) 集中定义配置, 句柄接口和渲染数据. 业务通常持有 Viewer, 图层, 图元或设备. 后端批次, 纹理页和拾取编号都可能被替换. 跨帧关联数据时使用业务 ID. [生成提示词](../Refactor_2dmapv3/README.md) 保留设计背景, 当前可用入口以源码与构建配置为准.

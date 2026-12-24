@@ -7,7 +7,7 @@ function json<T>(value: string): T {
   return JSON.parse(value) as T;
 }
 
-/** 把 GUI 字段读写转换为 handle API, 编辑姿态前暂停该目标的插帧. */
+/** 映射通用图元字段. 手动改姿态前暂停该图元的运动绑定, 避免下一帧覆盖编辑. */
 export class CommonDebugProxy {
   constructor(
     protected readonly handle: PrimitiveHandle<any>,
@@ -133,7 +133,7 @@ export class CommonDebugProxy {
   }
 }
 
-/** 精灵的调试适配, 将图片, 尺寸, 锚点和颜色字段写回 SpriteHandle. */
+/** 将图片, 尺寸, 锚点和着色控件映射到精灵选项. */
 export class SpriteDebugProxy extends CommonDebugProxy {
   private get sprite(): SpriteOptions {
     return this.handle.getOptions();
@@ -175,7 +175,7 @@ export class SpriteDebugProxy extends CommonDebugProxy {
   }
 }
 
-/** 路径的调试适配, 将点列和线型控件转换为 LineHandle.update. */
+/** 转换路径点列和线型参数, 支持实线, 虚线与方框线. */
 export class LineDebugProxy extends CommonDebugProxy {
   private get line(): LineOptions {
     return this.handle.getOptions();
@@ -287,7 +287,7 @@ export class LineDebugProxy extends CommonDebugProxy {
   }
 }
 
-/** 多边形的调试适配, 通过 JSON 字段编辑几何, 校验仍由图元执行. */
+/** 将几何 JSON 和填充图案写回多边形, 复用图元自身的校验. */
 export class PolygonDebugProxy extends CommonDebugProxy {
   private get polygon(): PolygonOptions {
     return this.handle.getOptions();
@@ -329,7 +329,7 @@ export class PolygonDebugProxy extends CommonDebugProxy {
   }
 }
 
-/** 标签的调试适配, 文本和布局写回后走正常异步准备链路. */
+/** 编辑排版, 背景与描边, 通过图元更新路径触发必要的重新布局. */
 export class TextDebugProxy extends CommonDebugProxy {
   private get textOptions(): TextOptions {
     return this.handle.getOptions();
@@ -462,7 +462,7 @@ export class TextDebugProxy extends CommonDebugProxy {
   }
 }
 
-/** 设备级调试适配, 修改 EntityView 的父变换并同步跨层部件. */
+/** 编辑设备父姿态和显隐, 控制设备级运动绑定. */
 export class EntityDebugProxy {
   constructor(
     private readonly entity: EntityView,

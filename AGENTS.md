@@ -1,9 +1,20 @@
-# 目录结构 (vite多页面构建入口 `multi-pages`)
-1. template: `templates` 存放旧版业务端由 OpenLayers 实现业务的代码
-2. `v2`: 入口 `/index.html` -> 代码 `src` + 框架 `core/legacy`, v2实现主要是用于技术验证原型
-3. `v3`: 入口 `/2dmapv3.html` -> 代码`src-2dmapv3` + 框架 `core`, v3主要是在v2的功能基础上完成合批渲染, 提高性能表现
-   1. 源码生成提示词 `documents/Refactor_2dmapv3`
-   2. 源码导读 `documents/Refactor_2dmapv3_sourcecode`
+# 目录与入口
+
+Vite 根目录为 `multi-pages/`. 从页面入口区分业务版本.
+
+| 页面 | 业务 | 框架 | 用途 |
+| --- | --- | --- | --- |
+| /index.html | `src/main.ts` (@) | `core/legacy/` | v2 技术原型 |
+| /2dmapv3.html | `src-2dmapv3/main.ts` (@2dmapv3) | `core/index.ts` (@core/index) | v3 合批渲染, 复用部分 v2 数据模块 |
+
+- `templates/` 保存旧版 OpenLayers 业务参照. `mock/` 存放模拟数据和接口, `plugins/` 存放 Vite 插件.
+- `documents/Refactor_2dmapv3/` 是生成提示词, [源码导读](documents/Refactor_2dmapv3_sourcecode/README.md) 说明当前实现.
+
+# 离线依赖与库构建
+
+- 优先复制仓库并直接调试源码. `libs/` 随仓库提供 Three.js r170 及 addons, earcut 3.0.2 和 tiny-sdf 2.0.7. 运行时看 `vite.config.ts` 的 alias, 类型看 `tsconfig.json` 的 paths 和本地 r170 声明. 两处保持一致, 避免改用 CDN 或另装一份 Three.js. 离线构建仍需预备 npm 工具依赖.
+- `npm run build` 构建两个页面. 仅需独立库时用 `npm run build:core`, 先按 `tsconfig.core.json` 检查类型, 再以 `core/index.ts` 为入口打包本地依赖. 目标为 `multi-pages/dist-core/core.es.js` 和 `core.umd.js`, 不复制 `public/`, 字体和图片由接入方部署.
+- 页面模式注入 `__WEBGUI_DEBUG__`, core 模式未显式定义它. 库接入前核对该开关和 GUI 动态导入, 见 [调试说明](documents/Refactor_2dmapv3_sourcecode/04-debug.md).
 
 # 生成要求
 1. 注释和文档生成要易于理解, 对生僻的专业名词做解释, 涉及到着色器实现有网络文档可以直接贴到代码中

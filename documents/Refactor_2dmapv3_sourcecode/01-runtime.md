@@ -1,97 +1,63 @@
-# 用户API整理资源 到 一帧提交
-组合入口 [Viewer2D](../../core/Viewer2D.ts) 完成一系列初始化动作, 作为全局的上下文容器:
+# 从创建图元到提交一帧
 
-1. 管理二维视口能力 
-   1. `viewport` [Viewport2D](../../core/viewport/Viewport2D.ts)
-2. 逻辑图元管理能力
-   1. `primitives` [PrimitiveFactory](../../core/primitives/PrimitiveFactory.ts), [BasePrimitive(PrimitiveHandle)](../../core/primitives/PrimitiveHandle.ts)
-   2. `entities` [EntityRegistry](../../core/composition/EntityRegistry.ts)
-   3. `registry` [PrimitiveRegistry](../../core/primitives/PrimitiveRegistry.ts)
-3. 批量渲染能力
-   1. `batches` [BatchManager](../../core/batches/BatchManager.ts), [MergedBatchBackend(PrimitiveRenderBackend)](../../core/render/shared/MergedBatchBackend.ts)
-4. 资源管理能力
-   1. `resourceStore` [ResourceStore](../../core/resources/ResourceStore.ts)
-   2. `spriteAtlas` [SpriteAtlas](../../core/resources/SpriteAtlas.ts)
-   3. `glyphAtlas` [GlyphAtlas](../../core/resources/GlyphAtlas.ts)
-5. 图层管理能力
-   1. `layers` [LayerManager](../../core/layers//LayerManager.ts)
-6. 帧调度管理能力
-   1. `scheduler` [FrameScheduler](../../core/scheduler/FrameScheduler.ts)
-7. 造成新的RAF
-   1. `motion` [MotionController](../../core/motion/MotionController.ts)
-   2. `picking` [GpuPicker](../../core/picking/GpuPicker.ts)
-   3. `interaction` [InteractionController](../../core/interaction/InteractionController.ts)
+[返回导读](README.md) | [类与职责](05-classes.md)
 
-> 整个构造过程中已建立的模块记录用 `own` 函数记录在清理栈中. 发生中途失败时逆序释放(防止留下 canvas, RAF 或观察器).
+## Viewer 建立哪些连接
 
-## 创建图元
+[Viewer.constructor](../../core/Viewer.ts) 把 canvas 加入容器, 创建 WebGLRenderer 和持有正交相机的 Viewport. 调整尺寸时由视口报告 CSS 宽高和设备像素比, Viewer 更新绘图缓冲区. 构造中途失败会逆序释放已登记的模块并移除画布.
 
-```ts
-import { Viewer2D } from "@core/index";
-const view = new Viewer2D({ container, center: [0, 0], scale: 16 });
-view.layers.add({ id: "devices", order: 20 });
-const body = view.primitives.addPolygon({
-  id: "device/body",
-  layer: "devices",
-  geometry: {
-    type: "Polygon",
-    polygon: {
-      outer: [ [-2, -1], [2, -1], [2, 1], [-2, 1] ] },
-  },
-  fill: "#62bed5",
-});
-body.setPosition([10, 20]);
-```
+- `viewer.layers` 管图层, 初始有 `default`, 顺序为 0. `viewer.registry` 登记图元, `viewer.entities` 登记设备. 三者的 ID 各有用途.
+- `viewer.resources` 暴露图片与字体的注册和注销. Viewer 内部将图集交给精灵和文字后端, 将四类后端注册到 BatchManager.
+- `viewer.primitives` 负责创建图元. 它从 Viewer 得到准备资源和请求重绘的回调. 图元无需知道渲染器和画布.
+- 调度器回调依次连接数据同步, 颜色绘制和帧末处理. 插帧在数据同步前执行, 悬停查询在颜色绘制后发起.
 
-> PrimitiveKind 包含 "polygon" | "line" | "sprite" | "text"  
-> DirtyKind 包含 "transform" | "style" | "geometry" | "resource" | "order" | "visibility"  
+## 创建和更新走两条路径
 
-`PrimitiveFactory.addPolygon` => `PrimitiveFactory.create` 向 `PrimitiveRegistry.identity` 申请 logicalId(标记图元), sequence(插入顺序), (RGB24)pickId(用于渲染拾取通道颜色) 和 generation(图元id所对应的版本). 构造 `PolygonPrimitive` 时复制并校验输入. 构造失败会归还身份槽位, 成功才登记到 registry.
+[PrimitiveFactory.create](../../core/primitives/PrimitiveFactory.ts) 先申请业务 ID, 插入序号和拾取编号. 构造时验证图层及选项, 失败归还编号. 构造成功后注册句柄并请求刷新. 自定义层要先调用 `viewer.layers.add({ id, order })`.
 
-创建后的 handle 是稳定逻辑对象. 多个 handle 可以合成同一个 Mesh, 同一个 handle 也可能拆成多个 GPU 片段. 业务不要保存 GPU 槽位作为图元身份.
+精灵和文字会额外调用后端的 `prepare`. 此时已能取得句柄并绑定事件. 首次资源未就绪时后端跳过该图元. 换图或换字时, 上一份已准备好的内容可继续显示. `await handle.ready()` 等待调用时记录的任务, 之后再次更新会换成新的任务. 资源就绪与颜色帧绘制是两个时点.
 
-Sprite/Text 创建还会进入 backend.prepare. 图片或文字没有准备好时不会伪造可绘制数据. `await handle.ready()` 等待当前准备任务, 常规业务无须随后手动重绘, 异步完成会 invalidate.
+[BasePrimitive.update](../../core/primitives/PrimitiveHandle.ts) 把补丁与原选项合成候选值, 校验通过才替换只读快照. `transform` 和 `hit` 按子字段合并, 其余字段整体替换. 相同值直接返回. 有变化时递增版本并按字段标记变更类别, 这个过程也称为标脏.
 
-## 更新与帧管线
+| 写入 | 产生的变化 | 后续工作 |
+| --- | --- | --- |
+| setPosition, setRotation | transform | 下次读取时重算父矩阵乘局部矩阵 |
+| setText, 字号, 对齐或文字锚点 | geometry | 重新准备排版 |
+| 图片 ID 或字体 ID | resource | 申请新图片区域或新字形 |
+| 线宽, 颜色, 透明度 | style | 后端按版本检查编码或实例属性 |
+| 图层, 顺序, 命中策略 | order | 下次收集时重新计算顺序与拾取资格 |
+| setVisible | visibility | 与父设备和图层显隐一起判断 |
 
-```mermaid
-flowchart TD
-  API[setPosition/update/setText...] 
-  API--> State[BasePrimitive 校验并替换选项]
-  State --> Dirty[PrimitiveFactory.changed / Registry.mark]
-  Dirty --> RAF[FrameScheduler.invalidate]
-  RAF --> Motion[onFrame 更新插帧]
-  Motion --> Flush[Viewer.flushUpdates]
-  Flush --> Notify[Registry.flushChanges]
-  Notify --> Batch[BatchManager.build color]
-  Batch --> Buffers[后端 sync / encode / 局部属性更新]
-  Buffers --> Draw[WebGLRenderer.render Scene + Camera]
-  Draw --> After[Interaction.afterFrame / 帧统计]
-```
+[LayerManager.effective](../../core/layers/LayerManager.ts) 使用左闭右开区间 `minScale <= scale < maxScale`. 例如两层分别以 10 为上界和下界时, 比例正好为 10 只显示后一层. 删除非空图层默认抛错, 明确要销毁图元时可用 `viewer.layers.remove(id, { disposePrimitives: true })`.
 
-`BasePrimitive.update`  
-1. 获取 更新的内容, 先生成候选选项, 进行校验校验(图元还没有被销毁等校验), 确定有实际变化的才增加version, 替换状态. 
-2. 在将 更新的内容 转换到 dirty 处理时, 根据更新数据的 key 进行 dirty 类型判断(geometry, resource, order, visibility).
-3. BasePrimitive 的 options 属性进行递归冻结, 外部不能绕过 API 修改状态.
- 
-> 脏类型包括 transform, style, geometry, resource, order 和 visibility. 例如 setPosition 标记矩阵变化, setText 标记布局变化, setImage 标记资源变化. Registry 合并同一图元的通知; 后端同时根据 version 和内容签名避免不必要上传.
+## 一帧的执行顺序
 
-`FrameScheduler.invalidate` 只排一个 RAF. `run` 先通知动画 listener, 再 flushUpdates, 再 renderColor. 动画 listener 写入的状态在同一帧消费. `acquireContinuous` 返回释放函数, 最后一个动画令牌释放且无脏状态后不再继续排帧.
+[FrameScheduler.run](../../core/scheduler/FrameScheduler.ts) 使用同一时钟. `invalidate` 请求浏览器在下一次动画帧回调 (RAF) 执行管线. 已有请求时不重复登记.
 
-`view.flush()` 对应 `scheduler.flushNow()`, 用于调试和需要立即同步的查询. 已在执行管线时避免递归提交. 普通 setter 不需要业务手动 flush.
+1. `onFrame` 执行计时, 运动插值和聚焦等回调. 此时的 setter 会被本帧消费, 调度器在进入同步前清除这部分刷新标记.
+2. `Viewer.flushUpdates` 调用 [PrimitiveRegistry.flushChanges](../../core/primitives/PrimitiveRegistry.ts). 注册表先换出待通知队列, 每个 ID 通知一次. 回调中的新写入留到下一批通知, 但最新选项已能被本次 build 读取. 因此不能仅看 `dirtyFor` 判断哪些内容要上传.
+3. `BatchManager.build` 生成颜色批次. `Viewer.renderColor` 先绘制二维底图. 接入外部场景时再清深度并绘制模型, 最后按需清深度并叠加标注. 见 [渲染顺序](02-rendering.md).
+4. `afterRender` 调用交互的 `afterFrame` 并汇总统计. 随后执行 `onAfterFrame` 观察者. 观察整帧结果可在这里读 `viewer.stats`.
+5. 若仍有刷新请求或连续帧令牌, 调度下一帧. `acquireContinuous` 返回释放函数, 调用方结束动画时应调用它.
+
+`viewer.flush()` 在帧外立即执行整条管线, 即使没有新变更也会执行. 帧内再次调用会延后排帧, 暂停时直接返回. 普通更新只需调用 setter.
 
 ## 坐标与相机
 
-`LocalCoordinateAdapter` 只在业务显式调用时适配外部坐标. 例如毫米大坐标先减 origin, 除 unitsPerMeter, 再根据 axis 翻转. 图元接收的是局部米坐标.
+| 空间 | 约定 | 入口 |
+| --- | --- | --- |
+| 业务坐标 | 大坐标可先减原点, 换算为米并按轴翻转 | [LocalCoordinateAdapter](../../core/coordinates/CoordinateAdapter.ts) 由业务显式调用 |
+| 地图和场景 | 地图 [x, y] 映射到 [x, height, -y], 旋转用弧度 | BasePrimitive.getEffectiveMatrix |
+| 窗口和画布 | clientX/Y 转成画布左上角起算的 CSS 像素 | [Viewport.clientToScreen](../../core/viewport/Viewport.ts) |
+| 画布和地面 | worldToScreen 可指定高度, screenToWorld 沿视线求 Y=0 交点 | Viewport 的正交相机 |
+| 绘图缓冲区 | 设备像素比 (DPR) 默认上限为 2, 拾取用实际缓冲区尺寸换算 | Viewer 的 onResize 回调 |
 
-`scale` 的单位为 CSS 像素/米. 逻辑 `[x,y]` 在 GPU 对应 `(x,height,-y)`. 相机从 +Y 俯视 XZ, `camera.up=(0,0,-1)`. `OrthographicCameraAdapter.update` 根据 CSS 宽高/scale 设置 left/right/top/bottom, 调用 `updateProjectionMatrix` 和 `updateMatrixWorld`.
+`scale` 表示每世界单位对应的 CSS 像素数. 倾斜会压缩地面在屏幕竖直方向的投影. 因此高处部件投影后再反算地面位置, 可能得到不同的地图坐标. `viewForBounds` 只计算目标视图, `fitBounds` 立即应用.
 
-`worldToScreen` 使用 `Vector3.project`, `screenToWorld` 使用 `unproject`, 均输出/输入 CSS 像素. 鼠标 client 坐标先通过 `Viewport2D.clientToScreen` 转换. 只有拾取读回等底层环节才换算到 drawing buffer 物理像素并翻转 y.
+[MapControls](../../core/viewport/MapControls.ts) 将平移和缩放交给视口. `moveAnchor` 保持手势锚点下的地面位置. 倾斜和旋转手势默认关闭, 仍可用 `setView` 编程调整. 倾角限制在 0 到 80 度, 避免视线平行地面. `resetOrientation()` 回正视角并保留中心和比例.
 
-## 销毁与上下文恢复
+## 暂停, 恢复和销毁
 
-`Viewer2D.dispose` 幂等. 先发出销毁通知并停止 GUI, interaction, picker, motion 和 scheduler, 再释放设备, 图元, 批次, 图层, 图片预加载 lease, 字形和图片图集, 资源 Store, viewport, renderer, 最后移除 canvas.
+页面隐藏或 WebGL 上下文丢失会暂停调度. 上下文丢失还会取消待处理的拾取. 恢复时重设背景色, 通知后端恢复缓冲和纹理, 重建同步拾取目标, 再依据页面可见性恢复排帧. 容器尺寸为零时 Viewer 跳过数据同步和绘制, 调度器帧数仍可能增加.
 
-handle 销毁会从 registry 摘除, 通知 backend.remove 和依赖的交互/GUI. Scene.remove/clear 不会释放 geometry/material, 所以后端显式 dispose GPU 对象. 共享资源由 lease 控制最后释放时机.
-
-context lost 时暂停调度并作废 pending pick. restored 时后端把属性和纹理重新标记上传, 重建拾取 target, 恢复背景和调度. 这是对同一套 CPU 状态重新提交, 不是重新创建业务设备.
+`viewer.dispose()` 可重复调用. 它先标记销毁并通知 onDispose 监听器, 再停止调试, 交互, 拾取, 运动和调度. 随后释放设备, 图元, 批次, 图层和资源, 最后释放视口与渲染器并移除画布. 外部模型资源和业务订阅由接入方清理, 可提前用 `viewer.onDispose` 登记清理函数.

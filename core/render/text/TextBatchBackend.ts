@@ -15,8 +15,7 @@ interface Group {
   instances: QuadInstance[];
 }
 
-/** 先异步 layoutText, 再把背景和各字形转换为 QuadInstance, 交给 QuadBatch.
- * 标签可能跨纹理页和多个批次, 但每个字形携带相同逻辑 pickId, 对外仍是一个 handle. */
+/** 缓存标签布局, 依次提交背景和字形实例. 同一标签跨页仍共用一个拾取编号. */
 export class TextBatchBackend implements PrimitiveRenderBackend {
   readonly kind = "text" as const;
   readonly stats: UploadStats = { bytes: 0, ranges: 0, rebuiltBatches: 0 };
@@ -45,6 +44,7 @@ export class TextBatchBackend implements PrimitiveRenderBackend {
           layout.leases.forEach((lease) => lease.release());
           return;
         }
+        // 新布局成功后再交还旧字形, 等待期间仍可绘制上一版标签.
         const previous = this.prepared.get(handle.id);
         this.prepared.set(handle.id, { signature, layout });
         previous?.layout.leases.forEach((lease) => lease.release());
@@ -93,6 +93,7 @@ export class TextBatchBackend implements PrimitiveRenderBackend {
       };
       const firstTexture = layout.glyphs[0]?.region.texture;
       const screen = options.sizeMode === "screen" ? 1 : 0;
+      // 矩形模式只提交整个标签的占位块, 字间空白也可命中.
       if (context.pass === "pick" && feature.hit.mode === "bounds") {
         append(firstTexture, {
           ...common,

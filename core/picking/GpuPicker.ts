@@ -31,9 +31,7 @@ function target(width: number, height: number): THREE.WebGLRenderTarget {
     stencilBuffer: false,
   });
 }
-/** 把候选图元的 RGB24 ID 绘制到查询位置附近的小型 WebGLRenderTarget.
- * 复用颜色后端的几何和覆盖 shader, 通过 readRenderTargetPixels 或异步版本读回.
- * 返回前检查 revision/generation, 不把像素读回结果直接当作永久业务引用. */
+/** 在指针附近绘制编号并读回像素. 核对视口版本和图元身份后返回业务命中信息. */
 export class GpuPicker {
   readonly stats = { passes: 0, calls: 0, cpuMs: 0, readbackMs: 0 };
   private syncTarget = target(1, 1);
@@ -75,6 +73,7 @@ export class GpuPicker {
   }
   pickAtAsync(screen: Vec2, query?: PickQuery): Promise<PickResult | undefined> {
     if (this.disposed || this.lost) return Promise.resolve(undefined);
+    // 同时只读回一个窗口. 排队期间只保留最近的位置, 被替换的调用也要结束等待.
     if (this.active)
       return new Promise((resolve, reject) => {
         this.latest?.resolve(undefined);
@@ -172,6 +171,7 @@ export class GpuPicker {
       x1 = Math.min(size.x - 1, x + rx),
       y0 = Math.max(0, yTop - ry),
       y1 = Math.min(size.y - 1, yTop + ry);
+    // 指针从左上角向下计数, WebGL 从左下角向上计数. 窗口下边缘 y1 对应读回的第 0 行.
     const origin: Vec2 = [x0, size.y - 1 - y1];
     return {
       features,
@@ -233,6 +233,7 @@ export class GpuPicker {
   private result(frame: QueryFrame, buffer: Uint8Array): PickResult | undefined {
     if (frame.epoch !== this.epoch || frame.viewportRevision !== this.viewport.revision || frame.layerRevision !== this.layers.revision || frame.hitRevision !== this.registry.hitRevision) return;
     let chosen: { feature: RenderFeature; distance: number } | undefined;
+    // 命中中心像素时距离固定为 0. 其他像素按中心点换回 CSS 坐标, 与着色器的容差单位一致.
     const centerX = Math.floor((frame.screen[0] * frame.bufferSize[0]) / frame.cssSize[0]),
       centerY = frame.bufferSize[1] - 1 - Math.floor((frame.screen[1] * frame.bufferSize[1]) / frame.cssSize[1]);
     for (let y = 0; y < frame.height; y++)

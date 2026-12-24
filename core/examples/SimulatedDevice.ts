@@ -2,8 +2,7 @@ import type { Viewer } from "../Viewer";
 import type { EntityView } from "../composition/EntityView";
 import type { LineHandle, MotionHandle, PolygonHandle, SpriteHandle, TextHandle, TransformTarget, Vec2 } from "../";
 
-/** 组合设备用法示例, 把多个图元连接到 EntityView 和 MotionController.
- * 业务示例不属于底层渲染机制, 独立模块调试不需要加载完整设备场景. */
+/** 演示车身和标签跟随设备移动, 历史路线仅共享 ownerId 并单独释放. */
 export class SimulatedDevice implements TransformTarget {
   readonly entity: EntityView;
   readonly body: SpriteHandle;

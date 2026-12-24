@@ -9,7 +9,7 @@ function assert(value: unknown, message: string): void {
   if (!value) throw new Error(`Sprite/text check failed: ${message}`);
 }
 
-/** 少量 CPU 检查验证上传, 失败释放与分块. GPU coverage 由独立 debug 页面验证. */
+/** 检查 CPU 侧上传计数, 失败释放与分块. 实际像素覆盖仍需在 WebGL 画布上观察. */
 export async function runSpriteTextChecks(): Promise<string[]> {
   const results: string[] = [];
   const context: RenderContext = {
