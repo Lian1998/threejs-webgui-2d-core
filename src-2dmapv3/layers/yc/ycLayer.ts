@@ -15,6 +15,7 @@ export function addYcs(viewer: Viewer) {
   const layer = viewer.layers.add({ id: Layer.Yc, order: Order.Yc });
   viewer.layers.add({ id: Layer.YcInventory, order: Order.YcInventory, pickable: false });
   viewer.layers.add({ id: Layer.YcTrolley, order: Order.YcTrolley });
+  viewer.layers.add({ id: Layer.YcLabel, order: Order.Label });
   const normalColor = colorPalette.color("VARS.DEVICE_STATUS.NORMAL");
   const trolleyColor = normalColor.darken(20);
   const normalBackground = colorPalette.color("LABEL.YC.DEFAULT.TEXT_BACKGROUND");
@@ -51,7 +52,7 @@ export function addYcs(viewer: Viewer) {
     });
     entity.addPart("trolley", trolley);
     const label = viewer.primitives.addText({
-      layer: Layer.Status,
+      layer: Layer.YcLabel,
       font: MAP_FONT,
       text: id,
       fontSize: 4.5,
@@ -63,7 +64,7 @@ export function addYcs(viewer: Viewer) {
     entity.addPart("label", label);
 
     const alertLabel = viewer.primitives.addText({
-      layer: Layer.Status,
+      layer: Layer.YcLabel,
       font: MAP_FONT,
       fontSize: 2.2,
       text: " ",

@@ -37,7 +37,6 @@ export function initWebSocketData() {
         console.warn("[initDevice] 未收到 QCMS, VMS 或 BMS 设备组");
         return;
       }
-      socketioSubModule_map.unsubReal("initDevice");
       resolve();
     });
     socketioSubModule_map.subReal(undefined, "initDevice");

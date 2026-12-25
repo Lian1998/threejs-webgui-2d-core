@@ -69,8 +69,6 @@ const _onMounted = async () => {
     };
   } catch (error) {
     console.error(error);
-  } finally {
-    if (!unmounted) historyReplayInfoCardRef.value.openInfoCard();
   }
 };
 

@@ -41,7 +41,7 @@ export class DebugGUIManager {
     this.gui = new GUI({ title: options.title ?? "图元调试", container: options.container, width: 340 });
     this.gui
       .add(this.selectorModel, "search")
-      .name("搜索 ID/设备")
+      .name("搜索实例")
       .onChange(() => this.refreshChoices());
     this.selector = this.gui
       .add(this.selectorModel, "instance", { 未选择: "" })

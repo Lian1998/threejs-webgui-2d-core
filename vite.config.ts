@@ -62,7 +62,7 @@ export default defineConfig(({ command, mode }) => {
   return merge({}, config, {
     /** https://v6.vite.dev/config/shared-options.html#define */
     define: { __WEBGUI_DEBUG__: "true" },
-    plugins: [vue(), vueJsx(), viteMockPlugin({ entries: pathResolve("mock") })],
+    plugins: [vue(), vueJsx(), viteMockPlugin({ entries: pathResolve("mock"), socketio: { repeat: false } })],
     server: {
       port: 8056,
       host: true,

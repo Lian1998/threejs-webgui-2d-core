@@ -111,7 +111,7 @@ scene.add(group0);
         .then((data: FeatureCollection<LineString>) => {
           const meshLineGeometry = new MeshLineGeometry();
           meshLineGeometry.setFromMapShaperFeatureCollection(data);
-          const meshLineMaterial = new MeshLineMaterial({ uResolution: _resolution, uLineWidth: 1.0, uColor: new THREE.Color("rgb(0, 0, 0)"), uLinePattern: 2, uBoxSize: 6 });
+          const meshLineMaterial = new MeshLineMaterial({ uResolution: _resolution, uLineWidth: 6.0, uColor: new THREE.Color("rgb(0, 0, 0)"), uLinePattern: 2, uBoxSize: 3.0 });
           const mesh = new THREE.Mesh(meshLineGeometry, meshLineMaterial);
           mesh.frustumCulled = false;
           group0.add(mesh);

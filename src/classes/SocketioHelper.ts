@@ -104,23 +104,25 @@ export class SocketioMainModule {
   }
 
   listenMessageReal() {
-    // 现场接口把设备列表作为独立事件返回. 本地 mock 把它包装成 messageReal 的一个点位.
-    // 两条路径共用点位分发, 地图退订 initDevice 后就不会重复初始化.
-    this.socket.on("initDevice", (response) => {
-      if (Array.isArray(response?.data)) this.dispatchPoint("initDevice", response.data, response);
-    });
-    this.socket.on("messageReal", (response) => {
-      if (!Array.isArray(response?.data)) return;
-      if (this.beforeDispatch && this.beforeDispatch(response)) return;
-      for (const item of response.data) this.dispatchPoint(item.itemName, item.itemValue, response);
-    });
-  }
+    // 收到响应订阅的消息时 找到所有订阅此点的事件, 修改其details信息, 并进行分发
+    this.socket.on("messageReal", async (response: any) => {
+      if (!Array.isArray(response.data)) return;
+      if (this.beforeDispatch && this.beforeDispatch(response)) return; // 是否被回调阻塞
 
-  private dispatchPoint(itemName: string, itemValue: unknown, response: unknown) {
-    const point = this.mapping.get(itemName);
-    if (!point) return;
-    patchSocketioEventPayload(point.event, response, itemValue);
-    for (const target of point.eventTargets) target.dispatchEvent(point.event);
+      for (let i = 0; i < response.data.length; i++) {
+        const element = response.data[i];
+        const itemName = element["itemName"];
+        const itemValue = element["itemValue"];
+        const pointMapping = this.mapping.get(itemName);
+        if (!pointMapping) continue;
+
+        patchSocketioEventPayload(pointMapping.event, response, itemValue);
+        for (let j = 0; j < pointMapping.eventTargets.length; j++) {
+          const socketioSubModule = pointMapping.eventTargets[j];
+          socketioSubModule.dispatchEvent(pointMapping.event);
+        }
+      }
+    });
   }
 
   /** 取消所有主/子模块点位与事件映射 */

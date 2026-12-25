@@ -16,6 +16,7 @@ export function addQcs(viewer: Viewer) {
   viewer.layers.add({ id: Layer.QcInventory, order: Order.QcInventory, pickable: false });
   viewer.layers.add({ id: Layer.QcTrolley, order: Order.QcTrolley });
   viewer.layers.add({ id: Layer.QcCycle, order: Order.QcCycle, pickable: false });
+  viewer.layers.add({ id: Layer.QcLabel, order: Order.Label });
   const normalColor = colorPalette.color("VARS.DEVICE_STATUS.NORMAL");
   const trolleyColor = normalColor.darken(20);
   const labelColor = colorPalette.color("LABEL.QC.DEFAULT.TEXT");
@@ -74,7 +75,7 @@ export function addQcs(viewer: Viewer) {
     const landTrolley = state.value.twin ? viewer.primitives.addSprite({ layer: Layer.QcTrolley, image: ImageName.STS_Trolley, size: [18, (90 * 18) / 522] }) : undefined;
     if (landTrolley) entity.addPart("landTrolley", landTrolley);
     const label = viewer.primitives.addText({
-      layer: Layer.Status,
+      layer: Layer.QcLabel,
       font: MAP_FONT,
       text: id,
       fontSize: 4.5,
@@ -87,7 +88,7 @@ export function addQcs(viewer: Viewer) {
     entity.addPart("label", label);
 
     const alertLabel = viewer.primitives.addText({
-      layer: Layer.Status,
+      layer: Layer.QcLabel,
       font: MAP_FONT,
       fontSize: 2.2,
       text: " ",
@@ -237,7 +238,7 @@ export function addQcs(viewer: Viewer) {
       if (Number.isFinite(cm)) state.set({ portal: portal(cm) });
     });
     socketioSubModule_map.registerListener<{ name: string; value?: { containerSize?: string | number; doorDirection?: string; moveKind?: string } }[]>(`DF.QCMS.${id}.QcContainer`, (items, response) => {
-      if (window["WEBGUI_HistoryReplay"] && response?.dbTimestamp === undefined) return;
+      // if (window["WEBGUI_HistoryReplay"] && response?.dbTimestamp === undefined) return;
       const cargo: Record<string, Cargo> = {};
       // 每帧按吊具和平台的左右箱位重建, 空槽只有 name.
       for (const item of items ?? []) {

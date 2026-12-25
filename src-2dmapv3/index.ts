@@ -36,7 +36,7 @@ export function startMap(container: HTMLElement): MapViewport & { presentation: 
   });
   addYard(viewer);
 
-  // REST 接口返回后绘制预定义区域.
+  // REST 接口返回后绘制预定义禁行区.
   void initRestfulData()
     .then(() => {
       if (!viewer.disposed) addPredefinedAreas(viewer);
@@ -55,7 +55,6 @@ export function startMap(container: HTMLElement): MapViewport & { presentation: 
 
   const ready = Promise.all([initWebSocketData(), sprites]).then(() => {
     if (viewer.disposed) return;
-    viewer.layers.add({ id: Layer.Status, order: Order.Status });
     addIgvs(viewer);
     addYcs(viewer);
     addQcs(viewer);

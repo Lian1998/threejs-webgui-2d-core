@@ -1,0 +1,50 @@
+[
+  {
+    "file": "before/mesh-line.vs",
+    "commit": "0a5498c1d8500839ae52e5145b8a2d16881f8159",
+    "source": "core/legacy/MeshLine/shaders/mesh-line.vs",
+    "git_blob": "331b67f0c736b0c5648c00195edf7c3f9784a18b"
+  },
+  {
+    "file": "before/mesh-line.fs",
+    "commit": "0a5498c1d8500839ae52e5145b8a2d16881f8159",
+    "source": "core/legacy/MeshLine/shaders/mesh-line.fs",
+    "git_blob": "d222fa13e5137010dbac707628edfd9a959380e0"
+  },
+  {
+    "file": "before/MeshLineMaterial.ts",
+    "commit": "0a5498c1d8500839ae52e5145b8a2d16881f8159",
+    "source": "core/legacy/MeshLine/MeshLineMaterial.ts",
+    "git_blob": "0ad47e6232af135c7b4f4652ef7317e63dbf6234"
+  },
+  {
+    "file": "before/baseMap.ts",
+    "commit": "0a5498c1d8500839ae52e5145b8a2d16881f8159",
+    "source": "src/inMap/baseMap.ts",
+    "git_blob": "d1de6a656edfa2556ab900793c07b88bf672bf40"
+  },
+  {
+    "file": "after/mesh-line.vs",
+    "commit": "2db6bddacb8e575d24a948fe854302dbb2ae3d37",
+    "source": "core/legacy/MeshLine/shaders/mesh-line.vs",
+    "git_blob": "2f88d4c00fc3379e238eac098c00e6f27cb02b80"
+  },
+  {
+    "file": "after/mesh-line.fs",
+    "commit": "2db6bddacb8e575d24a948fe854302dbb2ae3d37",
+    "source": "core/legacy/MeshLine/shaders/mesh-line.fs",
+    "git_blob": "dc2d651169c46797c0736460ddd5a496ab75bb42"
+  },
+  {
+    "file": "after/MeshLineMaterial.ts",
+    "commit": "2db6bddacb8e575d24a948fe854302dbb2ae3d37",
+    "source": "core/legacy/MeshLine/MeshLineMaterial.ts",
+    "git_blob": "7576ed92dfb3e42d5af2898bfda9c93737fb5879"
+  },
+  {
+    "file": "after/baseMap.ts",
+    "commit": "2db6bddacb8e575d24a948fe854302dbb2ae3d37",
+    "source": "src/inMap/baseMap.ts",
+    "git_blob": "963f99a7f44745b77d3735ce38e3ab0730b0bb43"
+  }
+]

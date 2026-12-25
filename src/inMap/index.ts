@@ -88,12 +88,18 @@ export async function init(): Promise<MapViewport> {
     });
 
   const animate = () => {
-    renderer.render(ThreejsGroups.BaseMap, orthoCamera);
-
-    renderer.autoClear = false;
-    renderer.autoClearColor = false;
+    // 每帧先清空上一帧的颜色和深度, 再绘制底图.
+    // 设备层会关闭自动清屏, 下一帧必须恢复, 否则细线的抗锯齿边缘会反复叠加,
+    // 平移或缩放后还会保留旧位置的像素, 表现为闪烁和拖影.
+    renderer.autoClear = true;
+    renderer.autoClearColor = true;
     renderer.autoClearDepth = true;
     renderer.autoClearStencil = true;
+    renderer.render(ThreejsGroups.BaseMap, orthoCamera);
+
+    // 设备层叠加到底图上, 只清除深度, 保留本帧底图的颜色.
+    renderer.autoClear = false;
+    renderer.clearDepth();
 
     renderer.render(ThreejsGroups.Meshes, orthoCamera);
     requestAnimationFrame(animate);

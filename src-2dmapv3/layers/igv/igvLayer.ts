@@ -16,7 +16,7 @@ export function addIgvs(viewer: Viewer) {
   viewer.layers.add({ id: Layer.IgvInventory, order: Order.IgvInventory, pickable: false });
   viewer.layers.add({ id: Layer.Lock, order: Order.Lock, pickable: false });
   viewer.layers.add({ id: Layer.Route, order: Order.Route, pickable: false });
-  viewer.layers.add({ id: Layer.IgvLabel, order: Order.IgvLabel });
+  viewer.layers.add({ id: Layer.IgvLabel, order: Order.Label });
   viewer.layers.add({ id: Layer.IgvInfo, order: Order.IgvInfo, pickable: false });
   const normalColor = colorPalette.color("VARS.DEVICE_STATUS.NORMAL");
 
@@ -70,7 +70,7 @@ export function addIgvs(viewer: Viewer) {
     entity.addPart("label", label);
 
     const alertLabel = viewer.primitives.addText({
-      layer: Layer.Status,
+      layer: Layer.IgvLabel,
       font: MAP_FONT,
       fontSize: 2.2,
       text: " ",

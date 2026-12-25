@@ -28,21 +28,22 @@ export enum Layer {
   Maintenance = "maintenanceLayer",
   Qctp = "qctpLayer",
   QcCycle = "qcCycleLayer",
-  YardStatus = "yardStatusLayer",
-  Lock = "lockLayer",
+  YardStatus = "yardStatusLayer", // ?
+  Lock = "lockLayer", // ?
   Route = "routeLayer",
   Block = "blockLayer",
   Igv = "igvLayer",
   IgvInventory = "igvInventoryLayer",
+  IgvLabel = "igvLabelLayer",
   Yc = "ycLayer",
   YcTrolley = "ycTrolleyLayer",
   YcInventory = "ycInventoryLayer",
+  YcLabel = "ycLabelLayer",
   Qc = "qcLayer",
   QcTrolley = "qcTrolleyLayer",
   QcInventory = "qcInventoryLayer",
-  Status = "statusLayer",
+  QcLabel = "qcLabelLayer",
   Doors = "doorsLayer",
-  IgvLabel = "igvLabelLayer",
   IgvInfo = "igvInfoLayer",
   IgvWork = "igvWorkLayer",
   TruckWork = "truckWorkLayer",
@@ -57,7 +58,7 @@ export enum Layer {
 
 // 图层按模板从下到上排列. 同层图元的顺序独立比较.
 export enum Order {
-  Quay = -1,
+  Quay,
   Coast,
   Rails,
   RoadEdge,
@@ -75,6 +76,7 @@ export enum Order {
   Maintenance,
   Qctp,
   QcCycle,
+  Doors,
   YardStatus,
   Lock,
   Route,
@@ -87,9 +89,6 @@ export enum Order {
   Qc,
   QcTrolley,
   QcInventory,
-  Status,
-  Doors,
-  IgvLabel,
   IgvInfo,
   IgvWork,
   TruckWork,
@@ -98,11 +97,13 @@ export enum Order {
   BayId,
   Signal,
   Predefined,
-  DoorBlock,
-  BayBlock,
-  Body = 0,
-  Header = 1,
-  Border = 2,
-  Label = 3,
-  Active = 4,
+  DoorBlock, // 门禁禁行区(type为9)
+  BayBlock, // 堆场禁行区
+
+  // 三大设备
+  Body,
+  Header,
+  Border, // 激活描边效果
+  Label,
+  Active,
 }
