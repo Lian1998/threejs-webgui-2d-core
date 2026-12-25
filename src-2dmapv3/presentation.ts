@@ -10,6 +10,8 @@ export interface ModelView {
 
 export class PortPresentation {
   private models?: ModelView;
+  // 只记录被三维模型临时替换的二维图层, 保留用户设置的显隐.
+  private flatVisibility = new Map<string, boolean>();
   constructor(private viewer: Viewer) {
     viewer.onDispose(() => this.models?.dispose());
   }
@@ -23,27 +25,40 @@ export class PortPresentation {
 
   show2D() {
     this.models?.setVisible(false);
-    this.showFlatEquipment(true);
+    for (const [id, visible] of this.flatVisibility) this.viewer.layers.get(id)?.setVisible(visible);
+    this.flatVisibility.clear();
   }
 
   show3D() {
     if (!this.models) return false;
     this.models.setVisible(true);
-    this.showFlatEquipment(false);
+    // 路径, 锁闭区和标注仍由二维图层绘制.
+    this.hideFlatLayer(Layer.Igv);
+    this.hideFlatLayer(Layer.IgvInventory);
+    this.hideFlatLayer(Layer.Yc);
+    this.hideFlatLayer(Layer.YcTrolley);
+    this.hideFlatLayer(Layer.YcInventory);
+    this.hideFlatLayer(Layer.Qc);
+    this.hideFlatLayer(Layer.QcTrolley);
+    this.hideFlatLayer(Layer.QcInventory);
+    this.hideFlatLayer(Layer.YardContainers);
     return true;
   }
 
-  // 只替换实体图层. 路径, 锁闭区, 箱区边界和设备标签继续使用原来的二维坐标.
-  private showFlatEquipment(visible: boolean) {
-    const layers = this.viewer.layers;
-    layers.get(Layer.Igv)?.setVisible(visible);
-    layers.get(Layer.IgvInventory)?.setVisible(visible);
-    layers.get(Layer.Yc)?.setVisible(visible);
-    layers.get(Layer.YcTrolley)?.setVisible(visible);
-    layers.get(Layer.YcInventory)?.setVisible(visible);
-    layers.get(Layer.Qc)?.setVisible(visible);
-    layers.get(Layer.QcTrolley)?.setVisible(visible);
-    layers.get(Layer.QcInventory)?.setVisible(visible);
-    layers.get(Layer.YardContainers)?.setVisible(visible);
+  private hideFlatLayer(id: Layer) {
+    const layer = this.viewer.layers.get(id);
+    if (!layer || this.flatVisibility.has(id)) return;
+    this.flatVisibility.set(id, layer.getOptions().visible !== false);
+    layer.setVisible(false);
+  }
+
+  getLayerVisible(id: string) {
+    return this.flatVisibility.get(id) ?? this.viewer.layers.get(id)?.getOptions().visible !== false;
+  }
+
+  setLayerVisible(id: string, visible: boolean) {
+    // 三维期间仅修改返回二维时的选择, 防止二维设备和模型重叠.
+    if (this.flatVisibility.has(id)) this.flatVisibility.set(id, visible);
+    else this.viewer.layers.get(id)?.setVisible(visible);
   }
 }

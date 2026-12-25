@@ -10,7 +10,7 @@
 
 | 开发任务 | 现在可以直接用 | 建议补齐 | 归属 |
 | --- | --- | --- | --- |
-| 从二维切到三维, 保留用户隐藏的图层 | LayerHandle.setVisible, LayerManager.effective | 分开保存用户开关和模式限制 | P0, 业务先修, core 可支持多条件显隐 |
+| 从二维切到三维, 保留用户隐藏的图层 | PortPresentation.getLayerVisible, setLayerVisible | core 可支持多条件显隐 | 业务已处理视图切换 |
 | 删除一台 IGV, 同时清理路线和订阅 | EntityView.onDispose, dispose | 把清理回调绑定到设备寿命 | P0, 业务 |
 | 判断三维按钮为何还不能点 | map.ready, 图元 ready(), viewer.snapshot() | 区分等待数据, 资源失败和模型加载 | P0, 业务 |
 | 鼠标从车身移到车头仍保持高亮 | ownerId, partId, onSelectionChange | 提供能同时看到前后命中的悬浮事件 | P1, core |
@@ -33,15 +33,9 @@
 
 ## 3. 优先用现有 API 解决的三个问题
 
-### 3.1 切换视图可能把手动隐藏的设备重新打开
+### 3.1 保留二维图层的显隐选择
 
-[showFlatEquipment](../../src-2dmapv3/presentation.ts) 逐层调用 setVisible(false), 返回时逐层写 true. 可用一个场景看清问题. 在二维手动隐藏 Layer.IgvInventory, 切入三维再返回, 原来的隐藏选择就会被覆盖. 此外, [LayerManager](../../core/layers/LayerManager.ts) 每次实际变更都会通知监听器. 调度器能合并重绘请求, 但图层变更回调仍可能多次执行.
-
-**近期做法**. 让业务图层开关维护用户意愿, 由展示层统一计算最终显隐. 如果在三维期间仍能修改开关, 返回二维时要读取最新意愿. 仅在进入三维时保存一次快照会丢失中途修改.
-
-**core 建议**. 为图层增加按来源设置和解除隐藏条件的能力. 例如 `hideBy("model")` 和 `releaseHide("model")` 只管理模型替换条件. 保留 setVisible 作为基础开关. 在 effective 中合并基础开关, 隐藏条件和缩放范围, 绘制与拾取使用同一结果. 多层同时切换可再提供合并通知的入口.
-
-**验收**. 手动关闭载箱层, 往返两次后仍关闭. 三维期间改变开关, 返回后按最新选择显示. 路线和禁行区始终可见, 隐藏部件不可点中.
+[调试面板](../../src-2dmapv3/debug.ts) 通过 [PortPresentation](../../src-2dmapv3/presentation.ts) 读写二维图层的显隐. 进入三维时保存被模型替换的图层设置, 然后隐藏这些二维图元. 三维期间修改这些开关会更新保存值, 返回二维时恢复最新选择. 路线和禁行区等仍由二维绘制的图层立即生效.
 
 ### 3.2 设备销毁和地图销毁是两个时点
 

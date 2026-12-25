@@ -21,18 +21,19 @@ import { addYardContainers } from "./layers/yard/yardContainers";
 import { addYcs } from "./layers/yc/ycLayer";
 import { MAP_FONT } from "./mapLabels";
 import { PortPresentation } from "./presentation";
-import { mountModelSwitch } from "./modelSwitch";
-import { dark, mountThemeSwitch } from "./theme";
+import { dark } from "./theme";
 
 export function startMap(container: HTMLElement): MapViewport & { presentation: PortPresentation; ready: Promise<void> } {
   const viewer = new Viewer({ container, background: dark ? 0x22374b : 0xd6eaf5, scale: Math.max(1, container.clientHeight) / 120 });
   viewer.resources.fonts.register({ id: MAP_FONT, family: "Noto Sans SC", emboldenEm: 0.014, url: "/fonts/NotoSansSC-demo.woff2" });
-  viewer.onDispose(mountThemeSwitch(container));
   const presentation = new PortPresentation(viewer);
 
   // 本地资源和静态图层.
   const sprites = loadDeviceSprites(viewer);
-  void loadBaseMap(viewer).catch((error) => console.error("[BaseMap]", error));
+  const baseMap = loadBaseMap(viewer).catch((error) => {
+    console.error("[BaseMap]", error);
+    return [];
+  });
   addYard(viewer);
 
   // REST 接口返回后绘制预定义区域.
@@ -61,7 +62,13 @@ export function startMap(container: HTMLElement): MapViewport & { presentation: 
     addWorkingInfo(viewer);
   });
   void ready.catch((error) => console.error("[Map devices]", error));
-  mountModelSwitch(container, viewer, presentation, ready);
+  if (__WEBGUI_DEBUG__) {
+    void import("./debug")
+      .then(({ mountMapDebug }) => {
+        if (!viewer.disposed) mountMapDebug(viewer, presentation, ready, baseMap);
+      })
+      .catch((error) => console.error("[Map debug]", error));
+  }
   return {
     presentation,
     ready,

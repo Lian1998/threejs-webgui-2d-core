@@ -8,10 +8,10 @@ import type { DebugInspectable } from "@core/dev/gui/DebugRegistry";
 import { DebugField } from "@core/dev/gui/metadata";
 import { fromLegacyXZ } from "./coordinates";
 
-// 多页面构建也会定义框架调试开关. 和 v2 一样, 只在开发环境挂载底图面板和描边.
+// 多页面构建也会定义框架调试开关. 和 v2 一样, 只在开发环境提供底图调试项和描边.
 const debugBaseMap = import.meta.env.DEV && __WEBGUI_DEBUG__;
 
-export async function loadBaseMap(viewer: Viewer): Promise<void> {
+export async function loadBaseMap(viewer: Viewer): Promise<DebugInspectable[]> {
   const results = await Promise.all([
     addCoastline(viewer).catch((error) => console.error("[BaseMap] 01_coastline_and_buildings", error)),
     addRails(viewer).catch((error) => console.error("[BaseMap] 02_rails", error)),
@@ -21,20 +21,8 @@ export async function loadBaseMap(viewer: Viewer): Promise<void> {
     addMarks(viewer).catch((error) => console.error("[BaseMap] 07_marks", error)),
   ]);
 
-  if (!debugBaseMap || viewer.disposed) return;
-  // 按上面的图层顺序登记, 避免网络响应先后改变下拉列表的顺序.
-  const entries = results.flatMap((result) => result || []);
-  if (!entries.length) return;
-  const [{ DebugRegistry }, { DebugGUIManager }] = await Promise.all([import("@core/dev/gui/DebugRegistry"), import("@core/dev/gui/DebugGUIManager")]);
-  if (viewer.disposed) return;
-  const registry = new DebugRegistry();
-  for (const entry of entries) registry.register(entry);
-  const manager = new DebugGUIManager(registry, { title: "WebGUI 2D Debug" });
-  manager.gui.close();
-  viewer.onDispose(() => {
-    manager.destroy();
-    registry.dispose();
-  });
+  // 调试入口统一登记底图对象, 顺序与请求返回时间无关.
+  return results.flatMap((result) => result || []);
 }
 
 async function fetchMapPaths(id: string): Promise<Vec2[][]> {

@@ -22,12 +22,12 @@ export function addIgvs(viewer: Viewer) {
 
   viewer.onDispose(() => igvs.clear());
   for (const [id, initial] of AGVMap) {
-    const [x, y] = projected(567485 - initial.AGVX / 100, 2397835 - initial.AGVY / 100);
+    const [x, y] = projected(567485 - (initial.AGVX ?? 0) / 100, 2397835 - (initial.AGVY ?? 0) / 100);
     const inventory = initial.inventory;
     const state = new State<Igv>({
       x,
       y,
-      rotation: (initial.Heading * Math.PI) / 18000,
+      rotation: ((initial.Heading ?? 0) * Math.PI) / 18000,
       front: { containerSize: inventory?.containerSize1, doorDirection: inventory?.containerDoorDirection1, moveKind: inventory?.moveKind1 },
       rear: { containerSize: inventory?.containerSize2, doorDirection: inventory?.containerDoorDirection2, moveKind: inventory?.moveKind2 },
       energy: initial.EnergyPercent,

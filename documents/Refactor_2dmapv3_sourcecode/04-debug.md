@@ -13,9 +13,15 @@
 | [runSpriteTextChecks](../../core/render/text/checks.ts) | 可按需调用的 CPU 侧检查函数, 涵盖上传计数, 布局和释放等. 实际像素覆盖需要在画布观察 |
 | [package.json](../../package.json) 中的 typecheck:debug-units 与 build:debug:units | 脚本仍引用仓库中缺失的 tsconfig.debug-units.json. 当前 Vite 配置也没有单独的 debug-units 构建分支 |
 
-## 打开实例面板
+## 地图调试面板
 
-页面模式将 `__WEBGUI_DEBUG__` 定义为 true. [Viewer](../../core/Viewer.ts) 还要求构造选项中有 `debug: { gui: true }` 才动态加载面板. 当前 startMap 没有传这个选项. 调试时可在已有构造参数中加上它, 保留原背景和比例. 以下是独立容器的最小写法.
+展开右上角的 "WebGUI 地图调试". [业务调试入口](../../src-2dmapv3/debug.ts) 通过 DebugGUIManager 提供主题切换, 三维切换和 "二维图层显示". 图层创建后自动加入列表. 预定义区默认隐藏. 开发环境还可以在实例列表中选择底图对象, 修改线宽, 填充和透明度.
+
+如果一直显示 "等待设备初始化", 先在浏览器 Network 的 WS 面板确认连接地址与 `.env/.env.development` 中的 `VITE_SOCKET_SERVICE` 一致. 改完环境变量后重启开发服务. [Socket.IO 分发](../../src/classes/SocketioHelper.ts) 兼容独立的 `initDevice` 事件和本地 mock 的 `messageReal` 包装. [设备初始化](../../src/data/initWebSocketData.ts) 按 QCMS, VMS, BMS 分组读取设备列表. REST 接口地址单独由 `VITE_API_SERVICE` 控制.
+
+## 框架实例面板
+
+页面模式将 `__WEBGUI_DEBUG__` 定义为 true. [Viewer](../../core/Viewer.ts) 的 `debug: { gui: true }` 会额外加载图元级面板, 业务页面默认只使用上述地图调试面板. 以下是独立容器的最小写法.
 
 ```ts
 import { Viewer } from "@core/index";

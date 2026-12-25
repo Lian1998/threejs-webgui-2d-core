@@ -7,19 +7,6 @@ import { MAP_FONT } from "../../mapLabels";
 
 export function addPredefinedAreas(viewer: Viewer): void {
   const layer = viewer.layers.add({ id: Layer.Predefined, order: Order.Predefined, visible: false });
-  const toggle = document.createElement("button");
-  toggle.type = "button";
-  toggle.textContent = "显示预定义区";
-  toggle.style.cssText = "position:absolute;top:14px;left:130px;padding:8px 14px;border:1px solid #8995a855;border-radius:6px;cursor:pointer;box-shadow:0 2px 8px #0002";
-  toggle.style.background = colorPalette.color("BACKGROUND").hex;
-  toggle.style.color = colorPalette.color("ANNOTATION").hex;
-  toggle.onclick = () => {
-    const visible = !layer.getOptions().visible;
-    layer.setVisible(visible);
-    toggle.textContent = visible ? "隐藏预定义区" : "显示预定义区";
-  };
-  if (PreDefBlockMap.size) viewer.canvas.parentElement?.append(toggle);
-  viewer.onDispose(() => toggle.remove());
   const inactive = colorPalette.color("BLOCK.INACTIVE.FILL");
   for (const area of PreDefBlockMap.values()) {
     const { areaName, x, y, hl, hw } = area;

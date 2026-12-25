@@ -13,19 +13,35 @@ export const socketioSubModule_infocard_qc = new SocketioSubModule(socketioMainM
 export const socketioSubModule_infocard_yc = new SocketioSubModule(socketioMainModule);
 export const socketioSubModule_infocard_container = new SocketioSubModule(socketioMainModule);
 
-/** 初始化所有地图加载需要的Socket接口 */
-export const initWebSocketData = async () => {
-  return new Promise((resolve, reject) => {
-    socketioSubModule_map.registerListener<[{ itemValue: MapTypeV<typeof STSMap>[] }, { itemValue: MapTypeV<typeof AGVMap>[] }, { itemValue: MapTypeV<typeof ASCMap>[] }]>("initDevice", (itemValue) => {
-      for (const element of itemValue[0].itemValue) STSMap.set(element.cheId, element);
-      for (const element of itemValue[1].itemValue) AGVMap.set(element.cheId, element);
-      for (const element of itemValue[2].itemValue) ASCMap.set(element.cheId, { cheId: element.cheId });
-      resolve(itemValue);
+/** 全场点位可以先订阅. 设备图层等设备列表到达后再创建. */
+export function initWebSocketData() {
+  return new Promise<void>((resolve) => {
+    socketioSubModule_map.registerListener<({ itemName: "QCMS"; itemValue: MapTypeV<typeof STSMap>[] } | { itemName: "VMS"; itemValue: MapTypeV<typeof AGVMap>[] } | { itemName: "BMS"; itemValue: MapTypeV<typeof ASCMap>[] })[]>("initDevice", (groups) => {
+      if (!Array.isArray(groups)) return;
+      // 设备组可能乱序或缺少某一类. 只用组名判断设备类型.
+      let received = false;
+      for (const group of groups) {
+        if (!Array.isArray(group?.itemValue)) continue;
+        if (group.itemName === "QCMS") {
+          received = true;
+          for (const qc of group.itemValue) if (qc?.cheId) STSMap.set(qc.cheId, qc);
+        } else if (group.itemName === "VMS") {
+          received = true;
+          for (const igv of group.itemValue) if (igv?.cheId) AGVMap.set(igv.cheId, igv);
+        } else if (group.itemName === "BMS") {
+          received = true;
+          for (const yc of group.itemValue) if (yc?.cheId) ASCMap.set(yc.cheId, yc);
+        }
+      }
+      if (!received) {
+        console.warn("[initDevice] 未收到 QCMS, VMS 或 BMS 设备组");
+        return;
+      }
       socketioSubModule_map.unsubReal("initDevice");
+      resolve();
     });
-
     socketioSubModule_map.subReal(undefined, "initDevice");
   });
-};
+}
 
 export { socketioMainModule };
