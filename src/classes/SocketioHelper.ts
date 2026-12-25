@@ -238,9 +238,16 @@ class SocketioSubModule extends EventDispatcher<any> {
 
   /** 解除子模块订阅 */
   dispose() {
-    const needDispose = []; // 统计需要从主模块中剔除的点
+    this.unsubReal(...this.mapping.keys());
+  }
 
-    for (const [point, callbackWrappeds] of this.mapping) {
+  /** 只释放指定点位, 保留同一子模块的其他实时订阅. */
+  unsubReal(...points: string[]) {
+    const needDispose: string[] = [];
+    for (const point of points) {
+      const callbackWrappeds = this.mapping.get(point);
+      if (!callbackWrappeds) continue;
+      this.mapping.delete(point);
       // 注销子模块中的回调事件表
       for (let i = 0; i < callbackWrappeds.length; i++) {
         const callbackWrapped = callbackWrappeds[i];
@@ -264,15 +271,10 @@ class SocketioSubModule extends EventDispatcher<any> {
       }
     }
 
-    console.warn("需要解除订阅的点", needDispose);
-
     // 发出解除订阅事件
     if (this.socketioMainModule.socket && needDispose.length) {
       this.socketioMainModule.socket.emit("unsubReal", { event: "unsubReal", data: needDispose });
     }
-
-    // 清空子模块中的回调事件表
-    this.mapping.clear();
   }
 
   /**

@@ -1,11 +1,17 @@
 import { Layer, Order, ImageName } from "../../enums";
-import type { PortState } from "../../data/state";
+import { socketioSubModule_map } from "@/data/initWebSocketData";
+import { ASCMap } from "@/data";
+import { projected } from "../../coordinates";
+import { yards } from "../../data/layout";
+import { State, type Yc } from "../../data/state";
 import { CargoView, deviceColor } from "../cargo";
 import type { Viewer } from "@core/index";
 import { colorPalette } from "@/themes/ColorPaletteManager";
 import { MAP_FONT } from "../../mapLabels";
 
-export function addYcs(viewer: Viewer, port: PortState) {
+export const ycs = new Map<string, State<Yc>>();
+
+export function addYcs(viewer: Viewer) {
   const layer = viewer.layers.add({ id: Layer.Yc, order: Order.Yc });
   viewer.layers.add({ id: Layer.YcInventory, order: Order.YcInventory, pickable: false });
   viewer.layers.add({ id: Layer.YcTrolley, order: Order.YcTrolley });
@@ -15,8 +21,16 @@ export function addYcs(viewer: Viewer, port: PortState) {
   const activeBackground = colorPalette.color("LABEL.YC.SELECTED.TEXT_BACKGROUND");
   const activeText = colorPalette.color("LABEL.YC.SELECTED.TEXT");
 
-  for (const [code, state] of port.ycs) {
-    const entity = viewer.entities.create({ id: code });
+  viewer.onDispose(() => ycs.clear());
+  for (const [id] of ASCMap) {
+    const yard = yards.get("B" + id.slice(2, 4));
+    if (!yard) continue;
+    const number = Number(id.slice(2, 4));
+    const baseY = 2397543.54 + (number === 1 ? 1.2 : 0);
+    const [x, y] = projected((yard.xMin + yard.xMax) / 2 - (number % 2 ? 3 : 0), baseY);
+    const state = new State<Yc>({ x, y, trolley: 0, status: "NORMAL", alerts: {} });
+    ycs.set(id, state);
+    const entity = viewer.entities.create({ id });
     const gantry = viewer.primitives.addSprite({
       layer: layer.id,
       image: ImageName.ASC_Gantry,
@@ -39,7 +53,7 @@ export function addYcs(viewer: Viewer, port: PortState) {
     const label = viewer.primitives.addText({
       layer: Layer.Status,
       font: MAP_FONT,
-      text: code,
+      text: id,
       fontSize: 4.5,
       color: colorPalette.color("LABEL.YC.DEFAULT.TEXT").hex,
       background: { color: normalBackground.hex, opacity: normalBackground.opacity, radius: 0.5 },
@@ -48,7 +62,7 @@ export function addYcs(viewer: Viewer, port: PortState) {
     });
     entity.addPart("label", label);
 
-    const alerts = viewer.primitives.addText({
+    const alertLabel = viewer.primitives.addText({
       layer: Layer.Status,
       font: MAP_FONT,
       fontSize: 2.2,
@@ -60,7 +74,7 @@ export function addYcs(viewer: Viewer, port: PortState) {
       pickable: false,
       transform: { position: [0, 5] },
     });
-    entity.addPart("alerts", alerts);
+    entity.addPart("alerts", alertLabel);
     // 各部件共享本台设备的选中状态. 移出时如果仍处于选中状态, 标签继续高亮.
     const { background, color, order } = label.getOptions();
     let selected = false;
@@ -107,8 +121,23 @@ export function addYcs(viewer: Viewer, port: PortState) {
         }
         if (!("alerts" in changed)) return;
         const warning = Object.values(v.alerts).filter(Boolean).join(" ");
-        alerts.update({ text: warning || " ", visible: !!warning });
+        alertLabel.update({ text: warning || " ", visible: !!warning });
       }),
     );
+
+    socketioSubModule_map.registerListener<number>(`UA_BMS.BMS.${id}.Gantr1_PositionFb`, (movement) => {
+      if (Number.isFinite(movement)) state.set({ y: y - movement });
+    });
+    socketioSubModule_map.registerListener<number>(`UA_BMS.BMS.${id}.Trolly_PositionFb`, (movement) => {
+      // B22 电气房在左侧, 小车的正方向和前 21 个堆场相反.
+      if (Number.isFinite(movement)) state.set({ trolley: number >= 22 && number % 2 === 0 ? movement - 18.85 : 18 - movement });
+    });
+    socketioSubModule_map.registerListener<{ name: string; value?: { containerSize: string | number; doorDirection?: string; moveKind?: string } }[]>(`DF.BMS.${id}.AscContainerAll`, (items) => {
+      // 吊具卸箱后只剩 name, 同时清除二维和三维的箱体.
+      state.set({ cargo: items?.[0]?.value });
+    });
+    socketioSubModule_map.registerListener<{ deviceStatus: string }>(`DF.BMS.${id}.DeviceStatus`, (v) => state.set({ status: v?.deviceStatus }));
+    socketioSubModule_map.registerListener<string>(`DF.BMS.${id}.OperationalStatus`, (v) => state.set({ alerts: { mode: v === "OFFLINE" ? "OFF" : v === "MAINTENANCE" ? "MT" : "" } }));
+    socketioSubModule_map.subReal(undefined, `UA_BMS.BMS.${id}.Gantr1_PositionFb`, `UA_BMS.BMS.${id}.Trolly_PositionFb`, `DF.BMS.${id}.AscContainerAll`, `DF.BMS.${id}.DeviceStatus`, `DF.BMS.${id}.OperationalStatus`);
   }
 }

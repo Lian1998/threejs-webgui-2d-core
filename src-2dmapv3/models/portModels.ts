@@ -1,13 +1,16 @@
+import { igvs } from "../layers/igv/igvLayer";
+import { ycs } from "../layers/yc/ycLayer";
+import { qcs } from "../layers/qc/qcLayer";
 import * as THREE from "three";
 import type { Viewer } from "@core/index";
-import type { PortState } from "../data/state";
+import { stacks } from "../layers/yard/yardContainers";
 import type { ModelView } from "../presentation";
 import { Order } from "../enums";
 import { PortAssets } from "./assets";
 import { drawIgvs, drawYcs, drawQcs } from "./equipment";
 import { YardModels } from "./yard";
 
-export async function loadPortModels(viewer: Viewer, port: PortState): Promise<ModelView> {
+export async function loadPortModels(viewer: Viewer): Promise<ModelView> {
   const assets = new PortAssets();
   const scene = new THREE.Scene();
   const cleanup = new Set<() => void>();
@@ -31,10 +34,10 @@ export async function loadPortModels(viewer: Viewer, port: PortState): Promise<M
     sun.position.set(-0.6, 1, 0.45);
     scene.add(sun);
 
-    drawIgvs(scene, assets, port, cleanup, invalidate);
-    drawYcs(scene, assets, port, cleanup, invalidate);
-    drawQcs(scene, assets, port, cleanup, invalidate);
-    const yard = new YardModels(scene, assets, port, invalidate);
+    drawIgvs(scene, assets, cleanup, invalidate);
+    drawYcs(scene, assets, cleanup, invalidate);
+    drawQcs(scene, assets, cleanup, invalidate);
+    const yard = new YardModels(scene, assets, invalidate);
     cleanup.add(() => yard.dispose());
     cleanup.add(
       viewer.scheduler.onFrame(() => {
@@ -59,11 +62,11 @@ export async function loadPortModels(viewer: Viewer, port: PortState): Promise<M
           // 初始相机可能正对空泊位. 若视窗中没有设备或箱位, 聚焦最近的岸桥.
           const [width, height] = viewport.cssSize;
           const inside = ({ x, y }: { x: number; y: number }) => Math.abs(x - flat.center[0]) * flat.scale < width / 2 && Math.abs(y - flat.center[1]) * flat.scale < height / 2;
-          const devices = [...port.qcs.values(), ...port.igvs.values(), ...port.ycs.values()];
+          const devices = [...qcs.values(), ...igvs.values(), ...ycs.values()];
           let center = flat.center;
-          if (!devices.some((device) => inside(device.value)) && !Array.from(port.stacks.values()).some(inside)) {
+          if (!devices.some((device) => inside(device.value)) && !Array.from(stacks.values()).some(inside)) {
             let distance = Infinity;
-            const candidates = port.qcs.size ? Array.from(port.qcs.values()) : devices;
+            const candidates = qcs.size ? Array.from(qcs.values()) : devices;
             for (const { value } of candidates) {
               const d = Math.hypot(value.x - flat.center[0], value.y - flat.center[1]);
               if (d < distance) {

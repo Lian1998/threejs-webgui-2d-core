@@ -20,10 +20,10 @@
 
 ## 2. 新增一类设备时, 数据和绘制怎样分开
 
-沿用每张地图一个 DataCenter 的习惯. 现有 [PortState](../../src-2dmapv3/data/state.ts) 已能承担这个角色. 以一条 IGV 位置报文为例.
+各图层在 registerListener 中直接声明点位和报文类型, 再用 subReal 订阅. 以 IGV 为例.
 
-1. [启动入口](../../src-2dmapv3/index.ts) 负责订阅时机. [initWebSocketData](../../src/data/initWebSocketData.ts) 收到 initDevice 后会释放地图子模块. 因此全场箱位等点名走独立的 site 子模块, 设备监听在初始化之后登记. 两者共用主连接.
-2. [data/devices.ts](../../src-2dmapv3/data/devices.ts) 把报文转换成局部米制坐标和弧度, 调用 state.set. watch 首次立即提供完整状态, 后续的 changed 表示本次写入的字段. 即使写入的数值相同, 监听器也可能执行.
+1. [启动入口](../../src-2dmapv3/index.ts) 使用 socketioSubModule_map 订阅全场数据. [initWebSocketData](../../src/data/initWebSocketData.ts) 收到设备列表后只退订 initDevice. [堆存图层](../../src-2dmapv3/layers/yard/yardContainers.ts) 独立处理 DF.BLOCK.ALL.OverviewYardUnit.
+2. [IGV 图层](../../src-2dmapv3/layers/igv/igvLayer.ts) 从 AhtRealStatus 读取车辆位置, 航向和载箱信息. 每台车有自己的 [State](../../src-2dmapv3/data/state.ts). watch 首次提供完整数据, 后续的 changed 表示本次写入的字段.
 3. [二维 IGV](../../src-2dmapv3/layers/igv/igvLayer.ts) 用 entity.setTransform 移动整车. [三维 IGV](../../src-2dmapv3/models/equipment.ts) 把同一位置映射为 Three.js 的 (x, 高度, -y). 首次加载三维可直接读取最新状态, 无需再订阅一次.
 4. [PortPresentation](../../src-2dmapv3/presentation.ts) 决定哪些实体由模型替代. 路线, 锁闭区和标注继续在二维绘制. 只做二维的项目可省去模型入口.
 
@@ -45,7 +45,7 @@
 
 ### 3.2 设备销毁和地图销毁是两个时点
 
-[EntityView](../../core/composition/EntityView.ts) 会释放仍挂在设备上的部件. [addRoute](../../src-2dmapv3/layers/igv/routes.ts) 使用世界坐标, 路线和锁闭区没有挂到车身上, 这样车辆转向时路线不会跟着旋转. 目前车辆和路线的状态监听都登记在 viewer.onDispose. 如果将来要单独删除车辆, 只调用 entity.dispose() 会留下独立路线和监听, 后续位置包还可能写入已销毁的实体.
+[EntityView](../../core/composition/EntityView.ts) 会释放仍挂在设备上的部件. [addRoute](../../src-2dmapv3/layers/igv/routes.ts) 使用世界坐标, 路线和锁闭区没有挂到车身上, 这样车辆转向时路线不会跟着旋转. 地图销毁时统一清理车辆和路线的订阅. 如果将来要单独删除车辆, 只调用 entity.dispose() 会留下独立路线和监听, 后续位置包还可能写入已销毁的实体.
 
 以下示例只演示单台设备如何使用现有 API. 已有实体时复用原 entity, 将原 watch 返回的取消函数交给 entity.onDispose. 同一 ID 重复调用 create 会抛错.
 
@@ -108,9 +108,9 @@ IGV 标签目前用 setRotation(-v.rotation) 抵消车身旋转. 偏移点仍跟
 
 | 场景 | 当前代码和可先做的调整 | 何时值得扩展 core |
 | --- | --- | --- |
-| [堆场箱位](../../src-2dmapv3/layers/yard/yard.ts) | 已按箱位复用多边形, 只改层数时更新颜色和透明度. 可直接保存上次箱长, 避免从第一个顶点反推长度 | 若首次建场和大批尺寸变化耗时明显, 评估以中心和长宽描述矩形, 内部共享单位矩形, 每个箱位独立改色和拾取 |
+| [堆场箱位](../../src-2dmapv3/layers/yard/yardContainers.ts) | 按箱位保存箱长和层数, 只改层数时更新颜色和透明度 | 若首次建场和大批尺寸变化耗时明显, 评估以中心和长宽描述矩形, 内部共享单位矩形, 每个箱位独立改色和拾取 |
 | [车位](../../src-2dmapv3/layers/lanes/lanes.ts) | 已用局部矩形和 transform 移动. 保持 18m x 4.8m, PB 竖排等规则在业务层 | 与箱位共用矩形能力前, 核对世界尺寸, 转向, 透明度和中心文字, 无需新增停车位专用 API |
-| [IGV 路径](../../src-2dmapv3/layers/igv/routes.ts) | 即使只有 currentIndex 变化, 数据层仍换算整条路径, 绘制层再切分两段. 有可靠路径版本时先复用坐标 | 若切分和重新生成线顶点占用明显, 再考虑共享折线并指定可见区间. 进度点要连续, 起点和终点不能出现单点线 |
+| [IGV 路径](../../src-2dmapv3/layers/igv/routes.ts) | 即使只有 currentIndex 变化, 图层仍换算整条路径并切分两段. 有可靠路径版本时先复用坐标 | 若切分和重新生成线顶点占用明显, 再考虑共享折线并指定可见区间. 进度点要连续, 起点和终点不能出现单点线 |
 
 **建议的对照方法**. 使用同一份回放, 固定窗口尺寸, 像素比和视口. 分别记录首次建场, 固定箱位只改层数, 固定路径只改进度, 连续缩放四段. 从 [viewer.stats](../../core/Viewer.ts) 读每帧 updateCpuMs, uploadedBytes 和 rebuiltBatches, 用 snapshot() 核对图元数量. 单独记录报文解析和坐标换算耗时, 它们可能在帧回调之前完成. uploadedBytes 是框架估算的上传量, 无法直接代表 GPU 耗时. 比较前后相同帧段的中位数和最慢 5% 帧的表现, 同时检查拾取与层序.
 

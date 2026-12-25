@@ -1,19 +1,12 @@
 import type { Viewer, PolygonPrimitive, TextPrimitive, Vec2 } from "@core/index";
-import type { SocketioSubModule } from "@/classes/SocketioHelper";
+import { socketioSubModule_map } from "@/data/initWebSocketData";
 import { colorPalette } from "@/themes/ColorPaletteManager";
 import { projected } from "../../coordinates";
 import { bollards } from "../../data/layout";
 import { Layer, Order } from "../../enums";
 import { MAP_FONT } from "../../mapLabels";
 
-interface Vessel {
-  vesselName: string;
-  bowBollard: string;
-  sternBollard: string;
-  berthingMode: string;
-}
-
-export function addSea(viewer: Viewer, socket: SocketioSubModule) {
+export function addSea(viewer: Viewer) {
   viewer.layers.add({ id: Layer.Quay, order: Order.Quay, pickable: false });
   viewer.primitives.addPolygon({
     layer: Layer.Quay,
@@ -44,7 +37,17 @@ export function addSea(viewer: Viewer, socket: SocketioSubModule) {
   }
   viewer.layers.add({ id: Layer.Vessel, order: Order.Vessel });
   const ships = new Map<string, { hull: PolygonPrimitive; label: TextPrimitive }>();
-  socket.registerListener<{ name: string; value?: Vessel }[]>("DF.VesselVisit", (items) => {
+  socketioSubModule_map.registerListener<
+    {
+      name: string;
+      value?: {
+        vesselName: string;
+        bowBollard: string;
+        sternBollard: string;
+        berthingMode: string;
+      };
+    }[]
+  >("DF.VesselVisit", (items) => {
     if (!Array.isArray(items)) return;
     if (!items.length) {
       for (const ship of ships.values()) {
@@ -112,4 +115,5 @@ export function addSea(viewer: Viewer, socket: SocketioSubModule) {
       ships.set(name, { hull, label });
     }
   });
+  socketioSubModule_map.subReal(undefined, "DF.VesselVisit");
 }

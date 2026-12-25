@@ -1,29 +1,25 @@
 import type { Viewer, SpritePrimitive, TextPrimitive } from "@core/index";
-import type { SocketioSubModule } from "@/classes/SocketioHelper";
+import { socketioSubModule_map } from "@/data/initWebSocketData";
 import { colorPalette } from "@/themes/ColorPaletteManager";
 import { projected } from "../../coordinates";
 import { bays, yards } from "../../data/layout";
 import { ImageName, Layer, Order } from "../../enums";
 import { MAP_FONT } from "../../mapLabels";
 
-interface Task {
-  blockId: string;
-  bayNo: string;
-  truckIdList: string[];
-  warningTruckIdList: string[];
-  overtimeTruckIdList: string[];
-}
-interface Counts {
-  inYard: number;
-  preGo: number;
-  preGi: number;
-}
-
-export function addTrucks(viewer: Viewer, socket: SocketioSubModule) {
+export function addTrucks(viewer: Viewer) {
   viewer.layers.add({ id: Layer.TruckWork, order: Order.TruckWork });
   viewer.layers.add({ id: Layer.YardTrucks, order: Order.YardTrucks, minScale: 1.5 });
   const counts = new Map<string, TextPrimitive>();
-  socket.registerListener<{ name: string; value?: Counts }[]>("DF.TruckStatistics", (items) => {
+  socketioSubModule_map.registerListener<
+    {
+      name: string;
+      value?: {
+        inYard: number;
+        preGo: number;
+        preGi: number;
+      };
+    }[]
+  >("DF.TruckStatistics", (items) => {
     if (!items?.length) {
       for (const label of counts.values()) label.dispose();
       counts.clear();
@@ -58,7 +54,18 @@ export function addTrucks(viewer: Viewer, socket: SocketioSubModule) {
     }
   });
   const trucks = new Map<string, { body: SpritePrimitive; total: TextPrimitive }>();
-  socket.registerListener<{ name: string; value?: Task }[]>("DF.TruckTaskInfo", (items) => {
+  socketioSubModule_map.registerListener<
+    {
+      name: string;
+      value?: {
+        blockId: string;
+        bayNo: string;
+        truckIdList: string[];
+        warningTruckIdList: string[];
+        overtimeTruckIdList: string[];
+      };
+    }[]
+  >("DF.TruckTaskInfo", (items) => {
     if (!items?.length) {
       for (const t of trucks.values()) {
         t.body.dispose();
@@ -119,4 +126,5 @@ export function addTrucks(viewer: Viewer, socket: SocketioSubModule) {
       trucks.set(name, { body, total });
     }
   });
+  socketioSubModule_map.subReal(undefined, "DF.TruckStatistics", "DF.TruckTaskInfo");
 }

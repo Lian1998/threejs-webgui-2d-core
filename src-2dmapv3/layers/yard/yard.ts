@@ -1,12 +1,11 @@
-import type { PolygonPrimitive, Viewer, Vec2 } from "@core/index";
+import type { Viewer } from "@core/index";
 import { colorPalette } from "@/themes/ColorPaletteManager";
 import { projected } from "../../coordinates";
 import { bays, yards } from "../../data/layout";
-import type { PortState } from "../../data/state";
 import { Layer, Order } from "../../enums";
 import { MAP_FONT } from "../../mapLabels";
 
-export function addYard(viewer: Viewer, port: PortState) {
+export function addYard(viewer: Viewer) {
   // viewer.layers.add({ id: Layer.YardBase, order: Order.YardBase, pickable: false });
   viewer.layers.add({ id: Layer.YardId, order: Order.YardId, pickable: false });
   viewer.layers.add({ id: Layer.BayId, order: Order.BayId, minScale: 3, pickable: false });
@@ -53,42 +52,4 @@ export function addYard(viewer: Viewer, port: PortState) {
       transform: { position: projected(bay.gposX - 1.8, bay.gposY) },
     });
   }
-
-  viewer.layers.add({ id: Layer.YardContainers, order: Order.YardContainers, pickable: false });
-  const stacks = new Map<string, PolygonPrimitive>();
-  viewer.onDispose(
-    port.watchStacks((id, stack) => {
-      const old = stacks.get(id);
-      if (!stack) {
-        old?.dispose();
-        stacks.delete(id);
-        return;
-      }
-      const { x, y } = stack;
-      const half = stack.length / 2;
-      const outer: Vec2[] = [
-        [x - 1.22, y - half],
-        [x + 1.22, y - half],
-        [x + 1.22, y + half],
-        [x - 1.22, y + half],
-      ];
-      const tier = Math.min(5, stack.tierCount) as 1 | 2 | 3 | 4 | 5;
-      const fill = colorPalette.color(`VARS.YARD_TIER.TIER${tier}`);
-      if (old) {
-        // 仅层高变化时复用已有三角形, 避免重复剖分.
-        const geometry = old.getOptions().geometry;
-        if (geometry.type === "Polygon" && geometry.polygon.outer[0][1] === y - half) old.update({ fill: fill.hex, opacity: fill.opacity });
-        else old.update({ geometry: { type: "Polygon", polygon: { outer } }, fill: fill.hex, opacity: fill.opacity });
-      } else
-        stacks.set(
-          id,
-          viewer.primitives.addPolygon({
-            layer: Layer.YardContainers,
-            geometry: { type: "Polygon", polygon: { outer } },
-            fill: fill.hex,
-            opacity: fill.opacity,
-          }),
-        );
-    }),
-  );
 }

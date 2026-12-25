@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import type { PortState, Stack } from "../data/state";
+import { containerPaint } from "./containerMaterial";
+import { watchStacks, type Stack } from "../layers/yard/yardContainers";
 import type { PortAssets } from "./assets";
 
 // 每个堆场按箱长分别合批. 相机在码头时, Three.js 可直接裁掉视野外的整场箱体.
@@ -42,18 +43,21 @@ class YardBlock {
     const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
     const position = new THREE.Vector3();
     const size = new THREE.Vector3();
-    for (const stack of this.stacks.values()) {
+    for (const [id, stack] of this.stacks) {
       const batch = stack.length > 7 ? this.long : this.short;
       if (!batch) continue;
       size.set(stack.length, 2.59, 2.44);
       for (let tier = 0; tier < stack.tierCount; tier++) {
         position.set(stack.x, tier * 2.6, -stack.y);
-        batch.setMatrixAt(batch.count++, matrix.compose(position, rotation, size));
+        const index = batch.count++;
+        batch.setMatrixAt(index, matrix.compose(position, rotation, size));
+        batch.setColorAt(index, containerPaint(id, tier));
       }
     }
     for (const batch of [this.short, this.long]) {
       if (!batch?.count) continue;
       batch.instanceMatrix.needsUpdate = true;
+      batch.instanceColor!.needsUpdate = true;
       batch.computeBoundingSphere();
     }
   }
@@ -71,8 +75,8 @@ export class YardModels {
   private dirty = new Set<YardBlock>();
   private unsubscribe: () => void;
 
-  constructor(scene: THREE.Scene, assets: PortAssets, port: PortState, invalidate: () => void) {
-    this.unsubscribe = port.watchStacks((id, stack) => {
+  constructor(scene: THREE.Scene, assets: PortAssets, invalidate: () => void) {
+    this.unsubscribe = watchStacks((id, stack) => {
       const name = stack?.blockNo ?? id.split("_")[0];
       let block = this.blocks.get(name);
       if (!block) {

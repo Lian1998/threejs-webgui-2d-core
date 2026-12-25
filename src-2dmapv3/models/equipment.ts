@@ -1,5 +1,8 @@
+import { igvs } from "../layers/igv/igvLayer";
+import { ycs } from "../layers/yc/ycLayer";
+import { qcs } from "../layers/qc/qcLayer";
 import * as THREE from "three";
-import type { Cargo, PortState } from "../data/state";
+import type { Cargo } from "../data/state";
 import { requiredNode, type PortAssets } from "./assets";
 
 // 箱体以底面中心定位. 箱长或载箱状态变化时复用几何, 不重复加载 GLB.
@@ -8,6 +11,7 @@ class CargoSlot {
   constructor(
     private parent: THREE.Object3D,
     private assets: PortAssets,
+    private slot: string,
   ) {}
 
   draw(box: Cargo | undefined, x: number, height: number, z: number, angle = 0) {
@@ -18,7 +22,7 @@ class CargoSlot {
     }
     const source = this.assets.box(size > 20);
     if (!this.mesh) {
-      this.mesh = new THREE.Mesh(source.geometry, source.material);
+      this.mesh = new THREE.Mesh(source.geometry, this.assets.cargoMaterial(this.slot));
       this.parent.add(this.mesh);
     }
     this.mesh.geometry = source.geometry;
@@ -29,8 +33,8 @@ class CargoSlot {
   }
 }
 
-export function drawIgvs(scene: THREE.Scene, assets: PortAssets, port: PortState, dispose: Set<() => void>, invalidate: () => void) {
-  for (const [id, state] of port.igvs) {
+export function drawIgvs(scene: THREE.Scene, assets: PortAssets, dispose: Set<() => void>, invalidate: () => void) {
+  for (const [id, state] of igvs) {
     const vehicle = new THREE.Group();
     vehicle.name = id;
     const model = assets.igv.clone();
@@ -38,8 +42,8 @@ export function drawIgvs(scene: THREE.Scene, assets: PortAssets, port: PortState
     model.rotation.y = Math.PI / 2;
     vehicle.add(model);
     scene.add(vehicle);
-    const front = new CargoSlot(vehicle, assets);
-    const rear = new CargoSlot(vehicle, assets);
+    const front = new CargoSlot(vehicle, assets, `${id}_front`);
+    const rear = new CargoSlot(vehicle, assets, `${id}_rear`);
     dispose.add(
       state.watch((v, changed) => {
         if ("x" in changed || "y" in changed || "rotation" in changed) {
@@ -57,13 +61,13 @@ export function drawIgvs(scene: THREE.Scene, assets: PortAssets, port: PortState
   }
 }
 
-export function drawYcs(scene: THREE.Scene, assets: PortAssets, port: PortState, dispose: Set<() => void>, invalidate: () => void) {
-  for (const [id, state] of port.ycs) {
+export function drawYcs(scene: THREE.Scene, assets: PortAssets, dispose: Set<() => void>, invalidate: () => void) {
+  for (const [id, state] of ycs) {
     const crane = assets.yc.clone();
     crane.name = id;
     const gantry = requiredNode(crane, "YC");
     const trolley = requiredNode(crane, "YC_MT");
-    const cargo = new CargoSlot(crane, assets);
+    const cargo = new CargoSlot(crane, assets, id);
     scene.add(crane);
     // 导出模型的两支腿在 X=-37m 和 X=0m. 业务坐标以跨中为原点.
     const halfSpan = 18.5;
@@ -79,8 +83,8 @@ export function drawYcs(scene: THREE.Scene, assets: PortAssets, port: PortState,
   }
 }
 
-export function drawQcs(scene: THREE.Scene, assets: PortAssets, port: PortState, dispose: Set<() => void>, invalidate: () => void) {
-  for (const [id, state] of port.qcs) {
+export function drawQcs(scene: THREE.Scene, assets: PortAssets, dispose: Set<() => void>, invalidate: () => void) {
+  for (const [id, state] of qcs) {
     const crane = new THREE.Group();
     crane.name = id;
     const model = assets.qc.clone();
@@ -103,7 +107,7 @@ export function drawQcs(scene: THREE.Scene, assets: PortAssets, port: PortState,
       for (const suffix of ["_L", "_R"]) {
         const key = prefix + suffix;
         const box = state.value.cargo[key];
-        if (box?.containerSize && !slots.has(key)) slots.set(key, new CargoSlot(crane, assets));
+        if (box?.containerSize && !slots.has(key)) slots.set(key, new CargoSlot(crane, assets, `${id}_${key}`));
         slots.get(key)?.draw(box, pair ? (suffix === "_L" ? -3.1 : 3.1) : 0, top - 2.59, -y);
       }
     }

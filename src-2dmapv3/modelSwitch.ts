@@ -41,7 +41,7 @@ export function mountModelSwitch(container: HTMLElement, viewer: Viewer, present
         // 纯二维使用过程中不下载 GLTFLoader 或 GLB.
         const { loadPortModels } = await import("./models/portModels");
         if (viewer.disposed) return;
-        const models = await loadPortModels(viewer, presentation.state);
+        const models = await loadPortModels(viewer);
         if (viewer.disposed) {
           models.dispose();
           return;

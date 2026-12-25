@@ -1,10 +1,10 @@
 # 钦州三维模型
 
-在 /2dmapv3.html 等待 initDevice 初始化后点击 "切换到三维". 右键拖动调整方向和俯仰, 左键拖动平移, 滚轮缩放. 返回二维恢复之前的视口. 设备列表和箱位使用二维地图的 PortState, 不额外订阅. 首次切换下载资源, 后续切换复用.
+在 /2dmapv3.html 等待 initDevice 初始化后点击 "切换到三维". 右键拖动调整方向和俯仰, 左键拖动平移, 滚轮缩放. 返回二维恢复之前的视口. 三维模型读取各设备图层的最新位置和载箱信息, 堆存箱位由 yardContainers.ts 单独提供. 切换时复用已有订阅. 首次切换下载资源, 后续切换复用.
 
 ## 重新导出
 
-在项目根目录用 WSL 调用 Windows Blender. 脚本需要独立后台进程, 会清理内存中的参考物和旧部件, 不保存源文件. 第二个目录用于重连外部贴图. 文件名为 IGV_BaseColor.png, YC_BaseColor.png, QC_BaseColor.png, Container_BaseColor.png.
+在项目根目录用 WSL 调用 Windows Blender. 脚本需要独立后台进程, 会清理内存中的参考物和旧部件, 不保存源文件. 第二个目录用于重连外部贴图. 文件名为 IGV_BaseColor.png, YC_BaseColor.png, QC_BaseColor.png, Container_BaseColor512.png. 集装箱 UV 对应 512 图集, 箱门在左上角. 1024 图集的排列不同. 仅更新集装箱时可在命令末尾追加 `--container-only`.
 
 ```bash
 '/mnt/d/Blender 4.2/blender.exe' --background --factory-startup --disable-autoexec \
@@ -20,6 +20,10 @@
 | yc.glb | YC 两支腿在局部 X=-37m 和 0m. 以跨中定位, YC_MT 的位移需要抵消父节点缩放. |
 | qc.glb | QC 的主梁沿局部 X 轴. QC_MT 和 QC_PT 分别按吊具中心校正. 双吊具机型复制主吊具. |
 | container.glb | Box20 和 Box40 按底面中心定位. 堆场使用 InstancedMesh 共享箱体几何和贴图. 45 英尺载箱沿长度方向拉伸 Box40. |
+
+## 三维箱体配色
+
+在 [containerMaterial.ts](./containerMaterial.ts) 的 paint 数组修改油漆颜色. 着色器提取贴图亮度, 再乘以油漆色. 堆存箱按箱位和层号取色, 设备箱按设备编号和吊具或车上槽位取色. 颜色仅用于显示, 不代表箱号或任务状态.
 
 ## 现场校准
 

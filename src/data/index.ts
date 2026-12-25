@@ -14,8 +14,14 @@ export const AGVMap = new Map<
   string,
   {
     cheId: string; // "V001";
-    inventory: {
-      cheId: string; // "V001";
+    inventory?: {
+      cheId: string;
+      containerSize1?: string;
+      containerSize2?: string;
+      containerDoorDirection1?: string;
+      containerDoorDirection2?: string;
+      moveKind1?: string;
+      moveKind2?: string;
     };
     AGVX: number; // 24805;
     AGVY: number; // 23600;

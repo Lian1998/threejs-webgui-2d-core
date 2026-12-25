@@ -1,0 +1,57 @@
+[
+  {
+    "itemName": "DF.QCMS.QC071.QcContainer",
+    "itemValue": [
+      {
+        "name": "PT_L"
+      },
+      {
+        "name": "PT_R",
+        "value": {
+          "containerSize": 40,
+          "doorDirection": "低桩",
+          "moveKind": "卸船"
+        }
+      },
+      {
+        "name": "MT_WS_L",
+        "value": {
+          "containerSize": 20,
+          "doorDirection": "高桩",
+          "moveKind": "卸船"
+        }
+      },
+      {
+        "name": "MT_WS_R",
+        "value": {
+          "containerSize": 20,
+          "doorDirection": "低桩",
+          "moveKind": "卸船"
+        }
+      },
+      {
+        "name": "MT_LS_L"
+      },
+      {
+        "name": "MT_LS_R"
+      },
+      {
+        "name": "PF_WS_L"
+      },
+      {
+        "name": "PF_WS_R"
+      },
+      {
+        "name": "PF_LS_L",
+        "value": {
+          "containerSize": 40,
+          "doorDirection": "高桩",
+          "moveKind": "卸船"
+        }
+      },
+      {
+        "name": "PF_LS_R"
+      }
+    ]
+  }
+]

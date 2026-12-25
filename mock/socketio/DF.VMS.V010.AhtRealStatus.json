@@ -1,0 +1,20 @@
+[
+  {
+    "itemName": "DF.VMS.V010.AhtRealStatus",
+    "itemValue": {
+      "updated": 1795503711420,
+      "AGVX": 51200,
+      "AGVY": 23600,
+      "Heading": -9000,
+      "inventory": {
+        "cheId": "V010",
+        "containerSize1": "20",
+        "containerSize2": "20",
+        "containerDoorDirection1": "车头",
+        "containerDoorDirection2": "车尾",
+        "moveKind1": "装船",
+        "moveKind2": "卸船"
+      }
+    }
+  }
+]

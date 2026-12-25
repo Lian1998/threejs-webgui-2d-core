@@ -1,11 +1,17 @@
 import { Layer, Order, ImageName } from "../../enums";
-import type { PortState } from "../../data/state";
+import { socketioSubModule_map } from "@/data/initWebSocketData";
+import { STSMap } from "@/data";
+import { projected, qcY } from "../../coordinates";
+import { qcTrolleyOffsetConfiguration as offsets } from "../../data/qcOffsets";
+import { State, type Qc, type Cargo } from "../../data/state";
 import { CargoView, deviceColor } from "../cargo";
 import type { Viewer } from "@core/index";
 import { colorPalette } from "@/themes/ColorPaletteManager";
 import { MAP_FONT } from "../../mapLabels";
 
-export function addQcs(viewer: Viewer, port: PortState) {
+export const qcs = new Map<string, State<Qc>>();
+
+export function addQcs(viewer: Viewer) {
   const layer = viewer.layers.add({ id: Layer.Qc, order: Order.Qc });
   viewer.layers.add({ id: Layer.QcInventory, order: Order.QcInventory, pickable: false });
   viewer.layers.add({ id: Layer.QcTrolley, order: Order.QcTrolley });
@@ -17,8 +23,24 @@ export function addQcs(viewer: Viewer, port: PortState) {
   const activeColor = colorPalette.color("LABEL.QC.SELECTED.TEXT");
   const activeBackground = colorPalette.color("LABEL.QC.SELECTED.TEXT_BACKGROUND");
 
-  for (const [code, state] of port.qcs) {
-    const entity = viewer.entities.create({ id: code });
+  viewer.onDispose(() => qcs.clear());
+  for (const [id, initial] of STSMap) {
+    // 主小车按机号校正. 门架小车的反馈行程映射到平台水侧的 26m 范围.
+    const main = (cm: number) => -62 + cm / 100 + (offsets[id] ?? 0);
+    const portal = (cm: number) => -62 + 26 * Math.min(1, Math.max(0, cm / 100 / (26 + (offsets[id + "_PT"] ?? 0))));
+    const [x, y] = projected(567485 - (initial.GantryPos || 0) / 100, qcY);
+    const state = new State<Qc>({
+      x,
+      y,
+      main: main(initial.MtTrolleyPos || 0),
+      portal: portal(initial.PtTrolleyPos || 0),
+      twin: id === "QC093" || id === "QC094",
+      status: "NORMAL",
+      alerts: {},
+      cargo: {},
+    });
+    qcs.set(id, state);
+    const entity = viewer.entities.create({ id });
     const gantry = viewer.primitives.addSprite({
       layer: layer.id,
       image: ImageName.STS_Gantry,
@@ -54,7 +76,7 @@ export function addQcs(viewer: Viewer, port: PortState) {
     const label = viewer.primitives.addText({
       layer: Layer.Status,
       font: MAP_FONT,
-      text: code,
+      text: id,
       fontSize: 4.5,
       color: labelColor.hex,
       background: { color: labelBackground.hex, opacity: labelBackground.opacity, radius: 0.5 },
@@ -64,7 +86,7 @@ export function addQcs(viewer: Viewer, port: PortState) {
     });
     entity.addPart("label", label);
 
-    const alerts = viewer.primitives.addText({
+    const alertLabel = viewer.primitives.addText({
       layer: Layer.Status,
       font: MAP_FONT,
       fontSize: 2.2,
@@ -76,7 +98,7 @@ export function addQcs(viewer: Viewer, port: PortState) {
       pickable: false,
       transform: { position: [0, 17] },
     });
-    entity.addPart("alerts", alerts);
+    entity.addPart("alerts", alertLabel);
     // 各部件共享本台设备的选中状态. 移出时如果仍处于选中状态, 标签继续高亮.
     const { background, color, order } = label.getOptions();
     let selected = false;
@@ -171,7 +193,7 @@ export function addQcs(viewer: Viewer, port: PortState) {
       const v = state.value;
       const messages = Object.values(v.alerts).filter(Boolean);
       if (v.manualSince) messages.push(Math.max(0, Math.floor((Date.now() - v.manualSince) / 1000)) + "s");
-      alerts.update({ text: messages.join(" ") || " ", visible: !!messages.length });
+      alertLabel.update({ text: messages.join(" ") || " ", visible: !!messages.length });
     };
     const timer = window.setInterval(() => {
       if (state.value.manualSince) updateWarning();
@@ -204,5 +226,80 @@ export function addQcs(viewer: Viewer, port: PortState) {
         if ("alerts" in changed || "manualSince" in changed) updateWarning();
       }),
     );
+
+    socketioSubModule_map.registerListener<number>(`UA_QCMS.QCMS.${id}.PLC_OPC.GantryPos`, (cm) => {
+      if (Number.isFinite(cm)) state.set({ x: projected(567485 - cm / 100, qcY)[0] });
+    });
+    socketioSubModule_map.registerListener<number>(`UA_QCMS.QCMS.${id}.PLC_OPC.MtTrolleyPos`, (cm) => {
+      if (Number.isFinite(cm)) state.set({ main: main(cm) });
+    });
+    socketioSubModule_map.registerListener<number>(`UA_QCMS.QCMS.${id}.PLC_OPC.PtTrolleyPos`, (cm) => {
+      if (Number.isFinite(cm)) state.set({ portal: portal(cm) });
+    });
+    socketioSubModule_map.registerListener<{ name: string; value?: { containerSize?: string | number; doorDirection?: string; moveKind?: string } }[]>(`DF.QCMS.${id}.QcContainer`, (items, response) => {
+      if (window["WEBGUI_HistoryReplay"] && response?.dbTimestamp === undefined) return;
+      const cargo: Record<string, Cargo> = {};
+      // 每帧按吊具和平台的左右箱位重建, 空槽只有 name.
+      for (const item of items ?? []) {
+        if (Number(item.value?.containerSize) > 0) cargo[item.name] = item.value;
+      }
+      state.set({ cargo });
+    });
+    socketioSubModule_map.registerListener<{ deviceStatus: string }>(`DF.QCMS.${id}.DeviceStatus`, (v) => state.set({ status: v?.deviceStatus }));
+    socketioSubModule_map.registerListener<{ configs: { paramType: string; serviceValue: string }[] }>(`DF.QCMS.${id}.ConfigService`, (v) => state.set({ cycle: v?.configs?.find((c) => c.paramType === "QCMS.ConfigService.cycle")?.serviceValue }));
+    const alerts = state.value.alerts;
+    socketioSubModule_map.registerListener<number>(`DF.QCMS.${id}.Communication`, (v) => {
+      alerts.offline = Number(v) === 2 ? "OFF" : "";
+      state.set({ alerts });
+    });
+    socketioSubModule_map.registerListener<string>(`DF.QCMS.${id}.MtWorkMode`, (v) => {
+      alerts.manual = v === "MANUAL" ? "MAN" : "";
+      state.set({ alerts });
+    });
+    socketioSubModule_map.registerListener<number>(`DF.QCMS.${id}.CraneColligation`, (v) => {
+      alerts.bind = Number(v) === 1 ? "BIND" : "";
+      state.set({ alerts });
+    });
+    socketioSubModule_map.registerListener<number>(`DF.QCMS.${id}.GantryAnchor`, (v) => {
+      alerts.anchor = Number(v) === 1 ? "ANCHOR" : "";
+      state.set({ alerts });
+    });
+    socketioSubModule_map.registerListener<number>(`DF.QCMS.${id}.MtTrolleyAnchor`, (v) => {
+      alerts.mt = Number(v) === 1 ? "MT LOCK" : "";
+      state.set({ alerts });
+    });
+    socketioSubModule_map.registerListener<number>(`DF.QCMS.${id}.EmergencyStop`, (v) => {
+      alerts.stop = v === 1 || v === 2 ? "STOP" : "";
+      state.set({ alerts });
+    });
+    socketioSubModule_map.registerListener<string>(`DF.QCMS.${id}.TechnicalStatus`, (v) => {
+      alerts.error = v === "RED" ? "ERR" : "";
+      state.set({ alerts });
+    });
+    socketioSubModule_map.subReal(
+      undefined,
+      `UA_QCMS.QCMS.${id}.PLC_OPC.GantryPos`,
+      `UA_QCMS.QCMS.${id}.PLC_OPC.MtTrolleyPos`,
+      `UA_QCMS.QCMS.${id}.PLC_OPC.PtTrolleyPos`,
+      `DF.QCMS.${id}.QcContainer`,
+      `DF.QCMS.${id}.DeviceStatus`,
+      `DF.QCMS.${id}.ConfigService`,
+      `DF.QCMS.${id}.Communication`,
+      `DF.QCMS.${id}.MtWorkMode`,
+      `DF.QCMS.${id}.CraneColligation`,
+      `DF.QCMS.${id}.GantryAnchor`,
+      `DF.QCMS.${id}.MtTrolleyAnchor`,
+      `DF.QCMS.${id}.EmergencyStop`,
+      `DF.QCMS.${id}.TechnicalStatus`,
+    );
   }
+  socketioSubModule_map.registerListener<{ name: string; value?: { exception: boolean } }[]>("DF.QcCirculationDirection", (items) => {
+    if (!items?.length) for (const qc of qcs.values()) qc.set({ exception: false });
+    for (const item of items ?? []) qcs.get(item.name)?.set({ exception: item.value?.exception });
+  });
+  socketioSubModule_map.registerListener<{ name: string; value?: { data: string; updated: number } }[]>("DF.QCMS.NotReadyForQcms", (items) => {
+    if (!items?.length) for (const qc of qcs.values()) qc.set({ manualSince: undefined });
+    for (const item of items ?? []) qcs.get(item.name)?.set({ manualSince: item.value?.data === "RED" ? new Date(item.value.updated).getTime() : undefined });
+  });
+  socketioSubModule_map.subReal(undefined, "DF.QcCirculationDirection", "DF.QCMS.NotReadyForQcms");
 }

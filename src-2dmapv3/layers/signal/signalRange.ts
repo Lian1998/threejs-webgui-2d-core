@@ -1,14 +1,14 @@
 import type { Viewer, PolygonPrimitive, TextPrimitive, LinePrimitive } from "@core/index";
-import type { SocketioSubModule } from "@/classes/SocketioHelper";
+import { socketioSubModule_map } from "@/data/initWebSocketData";
 import { colorPalette } from "@/themes/ColorPaletteManager";
 import { millimeters } from "../../coordinates";
 import { Layer, Order } from "../../enums";
 import { MAP_FONT } from "../../mapLabels";
 
-export function addSignalRange(viewer: Viewer, socket: SocketioSubModule) {
+export function addSignalRange(viewer: Viewer) {
   viewer.layers.add({ id: Layer.Signal, order: Order.Signal, pickable: false });
   const stations = new Map<string, { area: PolygonPrimitive; border: LinePrimitive; label: TextPrimitive }>();
-  socket.registerListener<{ name: string; value?: { x: number; y: number }[] }[]>("DF.BaseStation", (items) => {
+  socketioSubModule_map.registerListener<{ name: string; value?: { x: number; y: number }[] }[]>("DF.BaseStation", (items) => {
     if (!items?.length) {
       for (const old of stations.values()) {
         old.area.dispose();
@@ -62,4 +62,5 @@ export function addSignalRange(viewer: Viewer, socket: SocketioSubModule) {
       stations.set(name, { area, border, label });
     }
   });
+  socketioSubModule_map.subReal(undefined, "DF.BaseStation");
 }

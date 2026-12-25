@@ -1,25 +1,16 @@
 import type { PolygonPrimitive, TextPrimitive, Viewer, Vec2 } from "@core/index";
-import type { SocketioSubModule } from "@/classes/SocketioHelper";
+import { socketioSubModule_map } from "@/data/initWebSocketData";
 import { colorPalette } from "@/themes/ColorPaletteManager";
 import { millimeters } from "../../coordinates";
 import { Layer, Order } from "../../enums";
 import { MAP_FONT } from "../../mapLabels";
-
-interface Lane {
-  location: string;
-  x: number;
-  y: number;
-  enable?: string;
-  enabled?: string;
-  inService: string;
-}
 
 interface LaneView {
   area: PolygonPrimitive;
   label: TextPrimitive;
 }
 
-export function addLanes(viewer: Viewer, socket: SocketioSubModule) {
+export function addLanes(viewer: Viewer) {
   viewer.layers.add({ id: Layer.Parking, order: Order.Parking });
   viewer.layers.add({ id: Layer.Recharge, order: Order.Recharge });
   viewer.layers.add({ id: Layer.Maintenance, order: Order.Maintenance });
@@ -39,7 +30,19 @@ export function addLanes(viewer: Viewer, socket: SocketioSubModule) {
     [-9, 2.4],
   ];
   const lanes = new Map<string, LaneView>();
-  socket.registerListener<{ name: string; value?: Lane }[]>("DF.MtPbRechStatus", (items) => {
+  socketioSubModule_map.registerListener<
+    {
+      name: string;
+      value?: {
+        location: string;
+        x: number;
+        y: number;
+        enable?: string;
+        enabled?: string;
+        inService: string;
+      };
+    }[]
+  >("DF.MtPbRechStatus", (items) => {
     if (!Array.isArray(items)) return;
     if (!items.length) {
       for (const lane of lanes.values()) {
@@ -149,7 +152,19 @@ export function addLanes(viewer: Viewer, socket: SocketioSubModule) {
   });
 
   const qctp = new Map<string, LaneView>();
-  socket.registerListener<{ name: string; value?: Lane }[]>("DF.QctpPosition", (items) => {
+  socketioSubModule_map.registerListener<
+    {
+      name: string;
+      value?: {
+        location: string;
+        x: number;
+        y: number;
+        enable?: string;
+        enabled?: string;
+        inService: string;
+      };
+    }[]
+  >("DF.QctpPosition", (items) => {
     if (!Array.isArray(items)) return;
     if (!items.length) {
       for (const lane of qctp.values()) {
@@ -197,4 +212,5 @@ export function addLanes(viewer: Viewer, socket: SocketioSubModule) {
       qctp.set(name, { area, label });
     }
   });
+  socketioSubModule_map.subReal(undefined, "DF.MtPbRechStatus", "DF.QctpPosition");
 }

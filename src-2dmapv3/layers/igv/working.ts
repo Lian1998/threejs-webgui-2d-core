@@ -1,27 +1,21 @@
 import type { Viewer, TextPrimitive } from "@core/index";
-import type { SocketioSubModule } from "@/classes/SocketioHelper";
+import { socketioSubModule_map } from "@/data/initWebSocketData";
 import { colorPalette } from "@/themes/ColorPaletteManager";
 import { projected } from "../../coordinates";
 import { yards } from "../../data/layout";
 import { Layer, Order } from "../../enums";
 import { MAP_FONT } from "../../mapLabels";
 
-interface Work {
-  load: string[];
-  dsch: string[];
-  yard: string[];
-}
-export function addWorkingInfo(viewer: Viewer, socket: SocketioSubModule) {
+export function addWorkingInfo(viewer: Viewer) {
   viewer.layers.add({ id: Layer.IgvWork, order: Order.IgvWork });
   const labels = new Map<string, TextPrimitive>();
-  const assignments = new Map<string, Work>();
+  const assignments = new Map<string, Set<string>>();
   let selected: string;
   const highlight = (target?: string) => {
-    const work = assignments.get(target);
-    const ids = new Set([...(work?.load ?? []), ...(work?.yard ?? []), ...(work?.dsch ?? [])]);
-    for (const entity of viewer.entities.list()) entity.getPart("workPin")?.setVisible(ids.has(entity.id));
+    const ids = assignments.get(target);
+    for (const entity of viewer.entities.list()) entity.getPart("workPin")?.setVisible(ids?.has(entity.id) ?? false);
   };
-  socket.registerListener<{ name: string; value?: Work }[]>("DF.AhtRequirement", (items) => {
+  socketioSubModule_map.registerListener<{ name: string; value?: { load: string[]; dsch: string[]; yard: string[] } }[]>("DF.AhtRequirement", (items) => {
     if (!items?.length) {
       for (const label of labels.values()) label.dispose();
       assignments.clear();
@@ -45,7 +39,7 @@ export function addWorkingInfo(viewer: Viewer, socket: SocketioSubModule) {
         }
         continue;
       }
-      assignments.set(name, value);
+      assignments.set(name, new Set([...(value.load ?? []), ...(value.yard ?? []), ...(value.dsch ?? [])]));
       if (selected === name) highlight(name);
       const yard = yards.get(name);
       const qc = viewer.entities.get(name);
@@ -108,4 +102,5 @@ export function addWorkingInfo(viewer: Viewer, socket: SocketioSubModule) {
       labels.set(name, label);
     }
   });
+  socketioSubModule_map.subReal(undefined, "DF.AhtRequirement");
 }

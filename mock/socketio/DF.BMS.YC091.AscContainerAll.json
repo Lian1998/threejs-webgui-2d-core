@@ -1,0 +1,15 @@
+[
+  {
+    "itemName": "DF.BMS.YC091.AscContainerAll",
+    "itemValue": [
+      {
+        "name": "container1",
+        "value": {
+          "containerSize": "40",
+          "doorDirection": "FWD",
+          "moveKind": "移箱"
+        }
+      }
+    ]
+  }
+]

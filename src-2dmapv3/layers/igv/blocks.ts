@@ -1,24 +1,28 @@
 import type { Viewer, LinePrimitive, PolygonPrimitive, TextPrimitive, Vec2 } from "@core/index";
-import type { SocketioSubModule } from "@/classes/SocketioHelper";
+import { socketioSubModule_map } from "@/data/initWebSocketData";
 import { colorPalette } from "@/themes/ColorPaletteManager";
 import { millimeters } from "../../coordinates";
 import { Layer, Order } from "../../enums";
 import { MAP_FONT } from "../../mapLabels";
 
-interface Block {
-  x: number;
-  y: number;
-  hl: number;
-  hw: number;
-  degree: number;
-  type: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
-  groupId?: string;
-}
-export function addBlocks(viewer: Viewer, socket: SocketioSubModule) {
+export function addBlocks(viewer: Viewer) {
   viewer.layers.add({ id: Layer.Block, order: Order.Block }); // 普通禁行区
   viewer.layers.add({ id: Layer.DoorBlock, order: Order.DoorBlock }); // 门禁禁行区
   const blocks = new Map<string, { fill: PolygonPrimitive; border: LinePrimitive; label: TextPrimitive }>();
-  socket.registerListener<{ name: string; value?: Block }[]>("DF.BlockArea", (items) => {
+  socketioSubModule_map.registerListener<
+    {
+      name: string;
+      value?: {
+        x: number;
+        y: number;
+        hl: number;
+        hw: number;
+        degree: number;
+        type: 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+        groupId?: string;
+      };
+    }[]
+  >("DF.BlockArea", (items) => {
     if (!Array.isArray(items)) return;
     if (!items.length) {
       for (const b of blocks.values()) {
@@ -115,4 +119,5 @@ export function addBlocks(viewer: Viewer, socket: SocketioSubModule) {
       blocks.set(name, { fill, border, label });
     }
   });
+  socketioSubModule_map.subReal(undefined, "DF.BlockArea");
 }

@@ -1,35 +1,28 @@
 import type { Viewer, LinePrimitive, PolygonPrimitive, TextPrimitive, Vec2 } from "@core/index";
-import type { SocketioSubModule } from "@/classes/SocketioHelper";
+import { socketioSubModule_map } from "@/data/initWebSocketData";
 import { colorPalette } from "@/themes/ColorPaletteManager";
 import { millimeters, projected } from "../../coordinates";
 import { yards } from "../../data/layout";
 import { Layer, Order } from "../../enums";
 import { MAP_FONT } from "../../mapLabels";
 
-interface Door {
-  X: number;
-  Y: number;
-  Angle: number;
-  DoorCode: string;
-  Status: string;
-  Position: string;
-  areaBadEntry: boolean;
-}
-interface BayArea {
-  startX: number;
-  endX: number;
-  startBayY: number;
-  endBayY: number;
-  startBayNo: string;
-  endBayNo: string;
-  enable: boolean;
-  doorCode?: string;
-}
-
-export function addAccess(viewer: Viewer, socket: SocketioSubModule) {
+export function addAccess(viewer: Viewer) {
   viewer.layers.add({ id: Layer.Doors, order: Order.Doors });
   const doors = new Map<string, TextPrimitive>();
-  socket.registerListener<{ name: string; value?: Door }[]>("DF.DoorControl", (items) => {
+  socketioSubModule_map.registerListener<
+    {
+      name: string;
+      value?: {
+        X: number;
+        Y: number;
+        Angle: number;
+        DoorCode: string;
+        Status: string;
+        Position: string;
+        areaBadEntry: boolean;
+      };
+    }[]
+  >("DF.DoorControl", (items) => {
     if (!items?.length) {
       for (const door of doors.values()) door.dispose();
       doors.clear();
@@ -54,7 +47,23 @@ export function addAccess(viewer: Viewer, socket: SocketioSubModule) {
   });
   viewer.layers.add({ id: Layer.BayBlock, order: Order.BayBlock });
   const blocked = new Map<string, { area: PolygonPrimitive; border: LinePrimitive; label: TextPrimitive }[]>();
-  socket.registerListener<{ name: string; value?: { areas: BayArea[] } }[]>("DF.DisableBlockBay", (items) => {
+  socketioSubModule_map.registerListener<
+    {
+      name: string;
+      value?: {
+        areas: {
+          startX: number;
+          endX: number;
+          startBayY: number;
+          endBayY: number;
+          startBayNo: string;
+          endBayNo: string;
+          enable: boolean;
+          doorCode?: string;
+        }[];
+      };
+    }[]
+  >("DF.DisableBlockBay", (items) => {
     if (!items?.length) {
       for (const list of blocked.values())
         for (const old of list) {
@@ -129,7 +138,7 @@ export function addAccess(viewer: Viewer, socket: SocketioSubModule) {
   }
   const timer = window.setInterval(refresh, 1000);
   viewer.onDispose(() => clearInterval(timer));
-  socket.registerListener<{ name: string; value?: { yardPortNo: string; busyTimesList: string[] } }[]>("DF.BusyTime", (items) => {
+  socketioSubModule_map.registerListener<{ name: string; value?: { yardPortNo: string; busyTimesList: string[] } }[]>("DF.BusyTime", (items) => {
     if (!items?.length) {
       for (const item of busy.values()) item.label.dispose();
       busy.clear();
@@ -158,4 +167,5 @@ export function addAccess(viewer: Viewer, socket: SocketioSubModule) {
     }
     refresh();
   });
+  socketioSubModule_map.subReal(undefined, "DF.DoorControl", "DF.DisableBlockBay", "DF.BusyTime");
 }

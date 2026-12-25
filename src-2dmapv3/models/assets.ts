@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { applyContainerShader, containerPaint } from "./containerMaterial";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 export function requiredNode(root: THREE.Object3D, name: string) {
@@ -10,6 +11,7 @@ export function requiredNode(root: THREE.Object3D, name: string) {
 // 所有同类设备共享几何和贴图. 卸载时按对象身份释放一次, 包括加载到一半退出的情况.
 export class PortAssets {
   private roots: THREE.Group[] = [];
+  private cargoMaterials = new Map<THREE.Color, THREE.MeshStandardMaterial>();
   private loader = new GLTFLoader();
   igv: THREE.Group;
   yc: THREE.Group;
@@ -35,7 +37,8 @@ export class PortAssets {
     requiredNode(this.qc, "QC_PT");
     // 把箱体几何归一到以底面中心为原点的单位盒. 设备和堆场共用同一份 UV 与顶点.
     for (const name of ["Box20", "Box40"]) {
-      const box = requiredNode(this.containers, name) as THREE.Mesh;
+      const box = requiredNode(this.containers, name) as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+      applyContainerShader(box.material);
       const geometry = box.geometry;
       geometry.computeBoundingBox();
       const bounds = geometry.boundingBox!;
@@ -47,11 +50,26 @@ export class PortAssets {
   }
 
   box(long: boolean) {
-    return requiredNode(this.containers, long ? "Box40" : "Box20") as THREE.Mesh;
+    return requiredNode(this.containers, long ? "Box40" : "Box20") as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  }
+
+  // 两种箱长使用同一张图集. 同色设备箱共享一份材质, 不为每个吊具复制贴图.
+  cargoMaterial(slot: string) {
+    const paint = containerPaint(slot);
+    let material = this.cargoMaterials.get(paint);
+    if (!material) {
+      material = this.box(false).material.clone();
+      material.color.copy(paint);
+      // Three.js 克隆材质时不会复制 onBeforeCompile.
+      applyContainerShader(material);
+      this.cargoMaterials.set(paint, material);
+    }
+    return material;
   }
 
   dispose() {
-    const materials = new Set<THREE.MeshStandardMaterial>();
+    const materials = new Set(this.cargoMaterials.values());
+    this.cargoMaterials.clear();
     const textures = new Set<THREE.Texture>();
     const geometries = new Set<THREE.BufferGeometry>();
     for (const root of this.roots)

@@ -1,5 +1,4 @@
 import type { Viewer } from "@core/index";
-import type { PortState } from "./data/state";
 import { Layer } from "./enums";
 
 // 三维项目在设备初始化后提供模型视图. 通过 state.watch 和 watchStacks
@@ -11,10 +10,7 @@ export interface ModelView {
 
 export class PortPresentation {
   private models?: ModelView;
-  constructor(
-    private viewer: Viewer,
-    readonly state: PortState,
-  ) {
+  constructor(private viewer: Viewer) {
     viewer.onDispose(() => this.models?.dispose());
   }
 

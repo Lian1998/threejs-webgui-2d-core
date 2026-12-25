@@ -1,12 +1,17 @@
 import { Layer, Order, ImageName } from "../../enums";
-import type { PortState } from "../../data/state";
+import { socketioSubModule_map } from "@/data/initWebSocketData";
+import { AGVMap } from "@/data";
+import { projected } from "../../coordinates";
+import { State, type Igv } from "../../data/state";
 import { CargoView, deviceColor } from "../cargo";
 import type { Viewer } from "@core/index";
 import { colorPalette } from "@/themes/ColorPaletteManager";
 import { MAP_FONT } from "../../mapLabels";
 import { addRoute } from "./routes";
 
-export function addIgvs(viewer: Viewer, port: PortState) {
+export const igvs = new Map<string, State<Igv>>();
+
+export function addIgvs(viewer: Viewer) {
   const layer = viewer.layers.add({ id: Layer.Igv, order: Order.Igv });
   viewer.layers.add({ id: Layer.IgvInventory, order: Order.IgvInventory, pickable: false });
   viewer.layers.add({ id: Layer.Lock, order: Order.Lock, pickable: false });
@@ -15,8 +20,23 @@ export function addIgvs(viewer: Viewer, port: PortState) {
   viewer.layers.add({ id: Layer.IgvInfo, order: Order.IgvInfo, pickable: false });
   const normalColor = colorPalette.color("VARS.DEVICE_STATUS.NORMAL");
 
-  for (const [code, state] of port.igvs) {
-    const entity = viewer.entities.create({ id: code });
+  viewer.onDispose(() => igvs.clear());
+  for (const [id, initial] of AGVMap) {
+    const [x, y] = projected(567485 - initial.AGVX / 100, 2397835 - initial.AGVY / 100);
+    const inventory = initial.inventory;
+    const state = new State<Igv>({
+      x,
+      y,
+      rotation: (initial.Heading * Math.PI) / 18000,
+      front: { containerSize: inventory?.containerSize1, doorDirection: inventory?.containerDoorDirection1, moveKind: inventory?.moveKind1 },
+      rear: { containerSize: inventory?.containerSize2, doorDirection: inventory?.containerDoorDirection2, moveKind: inventory?.moveKind2 },
+      energy: initial.EnergyPercent,
+      charging: initial.Charging === 1,
+      status: "NORMAL",
+      alerts: {},
+    });
+    igvs.set(id, state);
+    const entity = viewer.entities.create({ id });
     const body = viewer.primitives.addSprite({
       layer: layer.id,
       image: ImageName.AGV_Base,
@@ -39,7 +59,7 @@ export function addIgvs(viewer: Viewer, port: PortState) {
     const label = viewer.primitives.addText({
       layer: Layer.IgvLabel,
       font: MAP_FONT,
-      text: code,
+      text: id,
       fontSize: 4.5,
       color: colorPalette.color("LABEL.IGV.DEFAULT.TEXT").hex,
       background: { color: labelBackground.hex, opacity: labelBackground.opacity, radius: 0.5 },
@@ -49,7 +69,7 @@ export function addIgvs(viewer: Viewer, port: PortState) {
     });
     entity.addPart("label", label);
 
-    const alerts = viewer.primitives.addText({
+    const alertLabel = viewer.primitives.addText({
       layer: Layer.Status,
       font: MAP_FONT,
       fontSize: 2.2,
@@ -61,9 +81,9 @@ export function addIgvs(viewer: Viewer, port: PortState) {
       pickable: false,
       transform: { position: [0, 4] },
     });
-    entity.addPart("alerts", alerts);
+    entity.addPart("alerts", alertLabel);
     // 各部件共享本台设备的选中状态. 移出时如果仍处于选中状态, 标签继续高亮.
-    const highlightRoute = addRoute(viewer, state);
+    const highlightRoute = addRoute(viewer, id);
     const front = new CargoView(viewer, entity, Layer.IgvInventory, "front");
     const rear = new CargoView(viewer, entity, Layer.IgvInventory, "rear");
     const workPin = viewer.primitives.addSprite({
@@ -133,7 +153,7 @@ export function addIgvs(viewer: Viewer, port: PortState) {
         if ("x" in changed || "y" in changed || "rotation" in changed) entity.setTransform({ position: [v.x, v.y], rotation: v.rotation });
         if ("rotation" in changed) {
           label.setRotation(-v.rotation);
-          alerts.setRotation(-v.rotation);
+          alertLabel.setRotation(-v.rotation);
           workPin.setRotation(-v.rotation);
           recharge.setRotation(-v.rotation);
           battery.setRotation(-v.rotation);
@@ -141,7 +161,7 @@ export function addIgvs(viewer: Viewer, port: PortState) {
         if ("status" in changed) body.setTint(deviceColor(v.status).hex);
         if ("alerts" in changed) {
           const warning = Object.values(v.alerts).filter(Boolean).join(" ");
-          alerts.update({ text: warning || " ", visible: !!warning });
+          alertLabel.update({ text: warning || " ", visible: !!warning });
         }
         if ("charging" in changed || "energy" in changed) {
           recharge.setVisible(v.charging);
@@ -159,6 +179,97 @@ export function addIgvs(viewer: Viewer, port: PortState) {
           rear.draw(long ? undefined : v.rear, 3.2, 0);
         }
       }),
+    );
+
+    socketioSubModule_map.registerListener<{
+      AGVX?: number;
+      AGVY?: number;
+      Heading?: number;
+      inventory?: {
+        cheId?: string;
+        containerSize1?: string;
+        containerSize2?: string;
+        containerDoorDirection1?: string;
+        containerDoorDirection2?: string;
+        moveKind1?: string;
+        moveKind2?: string;
+      };
+    }>(`DF.VMS.${id}.AhtRealStatus`, (message, response) => {
+      const v = message ?? { AGVX: 0, AGVY: 0, Heading: 0, inventory: undefined };
+      const patch: Partial<Igv> = {};
+      if (Number.isFinite(v.AGVX) && Number.isFinite(v.AGVY)) {
+        [patch.x, patch.y] = projected(567485 - v.AGVX / 100, 2397835 - v.AGVY / 100);
+      }
+      if (Number.isFinite(v.Heading)) patch.rotation = (v.Heading * Math.PI) / 18000;
+      // 回放时位置帧和数据库载箱帧异步到达. 位置帧不覆盖数据库载箱.
+      if (!window["WEBGUI_HistoryReplay"] || response?.dbTimestamp !== undefined) {
+        const box = v.inventory;
+        patch.front = { containerSize: box?.containerSize1, doorDirection: box?.containerDoorDirection1, moveKind: box?.moveKind1 };
+        patch.rear = { containerSize: box?.containerSize2, doorDirection: box?.containerDoorDirection2, moveKind: box?.moveKind2 };
+      }
+      state.set(patch);
+    });
+    socketioSubModule_map.registerListener<number>(`UA_VMS.VMS.${id}.PLC_PC.EnergyPercent`, (energy) => state.set({ energy }));
+    socketioSubModule_map.registerListener<number>(`UA_VMS.VMS.${id}.PLC_PC.Charging`, (v) => state.set({ charging: v === 1 }));
+    socketioSubModule_map.registerListener<{ deviceStatus: string }>(`DF.VMS.${id}.DeviceStatus`, (v) => state.set({ status: v?.deviceStatus }));
+    const alerts = state.value.alerts;
+    let mode = initial.AhtStatus?.controlMode;
+    let plc = 2;
+    function updateMode() {
+      alerts.mode = plc === 0 ? "LOCAL" : plc === 1 ? "MAN" : mode === "Remote" ? "REMOTE" : "";
+      state.set({ alerts });
+    }
+    socketioSubModule_map.registerListener<number>(`UA_VMS.VMS.${id}.PLC_PC.Control_Mode`, (v) => {
+      plc = v;
+      updateMode();
+    });
+    socketioSubModule_map.registerListener<string>(`DF.VMS.${id}.ControlMode`, (v) => {
+      mode = v;
+      updateMode();
+    });
+    socketioSubModule_map.registerListener<number>(`UA_VMS.VMS.${id}.PLC_PC.E-STOP`, (v) => {
+      alerts.stop = v === 1 ? "STOP" : "";
+      state.set({ alerts });
+    });
+    socketioSubModule_map.registerListener<string>(`DF.VMS.${id}.PauseStatus`, (v) => {
+      alerts.pause = v === "True" ? "PAUSE" : "";
+      state.set({ alerts });
+    });
+    socketioSubModule_map.registerListener<number>(`UA_VMS.VMS.${id}.AGVMS_INFO.Communication`, (v) => {
+      alerts.offline = Number(v) === 2 ? "OFF" : "";
+      state.set({ alerts });
+    });
+    socketioSubModule_map.registerListener<string>(`DF.VMS.${id}.Avl4tos`, (v) => {
+      alerts.tos = v === "False" ? "TOS" : "";
+      state.set({ alerts });
+    });
+    socketioSubModule_map.registerListener<string>(`DF.VMS.${id}.TechnicalStatus`, (v) => {
+      alerts.error = v === "RED" || v === "ORANGE" ? "ERR" : "";
+      state.set({ alerts });
+    });
+    socketioSubModule_map.registerListener<string>(`DF.VMS.${id}.AhtFleet`, (v) => {
+      alerts.fleet = v === "NO" ? "FLEET" : "";
+      state.set({ alerts });
+    });
+    socketioSubModule_map.registerListener<boolean>(`DF.VMS.${id}.AhtTaskTimeout`, (v) => {
+      alerts.timeout = v ? "TIMEOUT" : "";
+      state.set({ alerts });
+    });
+    socketioSubModule_map.subReal(
+      undefined,
+      `DF.VMS.${id}.AhtRealStatus`,
+      `UA_VMS.VMS.${id}.PLC_PC.EnergyPercent`,
+      `UA_VMS.VMS.${id}.PLC_PC.Charging`,
+      `DF.VMS.${id}.DeviceStatus`,
+      `UA_VMS.VMS.${id}.PLC_PC.Control_Mode`,
+      `DF.VMS.${id}.ControlMode`,
+      `UA_VMS.VMS.${id}.PLC_PC.E-STOP`,
+      `DF.VMS.${id}.PauseStatus`,
+      `UA_VMS.VMS.${id}.AGVMS_INFO.Communication`,
+      `DF.VMS.${id}.Avl4tos`,
+      `DF.VMS.${id}.TechnicalStatus`,
+      `DF.VMS.${id}.AhtFleet`,
+      `DF.VMS.${id}.AhtTaskTimeout`,
     );
   }
 }

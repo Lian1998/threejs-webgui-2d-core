@@ -75,7 +75,7 @@ export class CargoView {
         layer: this.layer,
         order: Order.Border,
         pickable: false,
-        fill: 0xffffff,
+        fill: 0xff8e00,
         geometry: {
           type: "Polygon",
           polygon: {

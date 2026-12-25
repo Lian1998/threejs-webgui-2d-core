@@ -1,3 +1,4 @@
+/** 这个项目QC是分批次的, 其实设备的悬臂长度有一点点区别, 这里用一个偏移量配置来对齐 */
 export const qcTrolleyOffsetConfiguration: Record<string, number> = {
   QC071: -0.47506500175222754,
   QC071_PT: -0.6,

@@ -10,6 +10,8 @@ Vite 根目录为 `multi-pages/`. 从页面入口区分业务版本.
 - `templates/` 保存旧版 OpenLayers 业务参照. `mock/` 存放模拟数据和接口, `plugins/` 存放 Vite 插件.
 - `documents/Refactor_2dmapv3/` 是生成提示词, [源码导读](documents/Refactor_2dmapv3_sourcecode/README.md) 说明当前实现.
 
+> 模型放在windows路径的 `D:\素材\blends` 中了(你在wsl2里), 电脑上已经装了 [mcp-for-blender](https://github.com/ahujasid/mcp-for-blender), 有必要时可以访问并使用
+
 # 离线依赖与库构建
 
 - 优先复制仓库并直接调试源码. `libs/` 随仓库提供 Three.js r170 及 addons, earcut 3.0.2 和 tiny-sdf 2.0.7. 运行时看 `vite.config.ts` 的 alias, 类型看 `tsconfig.json` 的 paths 和本地 r170 声明. 两处保持一致, 避免改用 CDN 或另装一份 Three.js. 离线构建仍需预备 npm 工具依赖.

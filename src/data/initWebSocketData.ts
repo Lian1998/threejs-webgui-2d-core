@@ -16,12 +16,12 @@ export const socketioSubModule_infocard_container = new SocketioSubModule(socket
 /** 初始化所有地图加载需要的Socket接口 */
 export const initWebSocketData = async () => {
   return new Promise((resolve, reject) => {
-    socketioSubModule_map.registerListener("initDevice", (itemValue) => {
+    socketioSubModule_map.registerListener<[{ itemValue: MapTypeV<typeof STSMap>[] }, { itemValue: MapTypeV<typeof AGVMap>[] }, { itemValue: MapTypeV<typeof ASCMap>[] }]>("initDevice", (itemValue) => {
       for (const element of itemValue[0].itemValue) STSMap.set(element.cheId, element);
       for (const element of itemValue[1].itemValue) AGVMap.set(element.cheId, element);
       for (const element of itemValue[2].itemValue) ASCMap.set(element.cheId, { cheId: element.cheId });
       resolve(itemValue);
-      socketioSubModule_map.dispose(); // 只获取初始化数据
+      socketioSubModule_map.unsubReal("initDevice");
     });
 
     socketioSubModule_map.subReal(undefined, "initDevice");

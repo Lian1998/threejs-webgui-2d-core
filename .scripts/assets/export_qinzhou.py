@@ -1,4 +1,4 @@
-"""后台运行 blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P 本脚本 -- 模型目录 [贴图目录]."""
+"""后台运行 blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P 本脚本 -- 模型目录 [贴图目录] [--container-only]."""
 import sys
 from pathlib import Path
 
@@ -8,6 +8,9 @@ if not bpy.app.background:
     raise RuntimeError("Run Blender in background mode")
 
 args = sys.argv[sys.argv.index("--") + 1:]
+container_only = "--container-only" in args
+if container_only:
+    args.remove("--container-only")
 source = Path(args[0])
 textures = Path(args[1]) if len(args) > 1 else source / "resources"
 target = Path(__file__).resolve().parents[2] / "public" / "models" / "qinzhou"
@@ -28,7 +31,9 @@ def export_model(keyword, name, roots):
             bpy.data.objects.remove(obj, do_unlink=True)
 
     # 源文件的合并材质有空图片路径. 从配套资源目录读取颜色图, 保留模型自身 UV.
-    image = bpy.data.images.load(str(textures / (("Container" if name == "container" else name.upper()) + "_BaseColor.png")))
+    # 20 尺和 40 尺箱的 UV 都使用 512 图集. 同名不带 512 的贴图布局不同, 不能混用.
+    filename = "Container_BaseColor512.png" if name == "container" else name.upper() + "_BaseColor.png"
+    image = bpy.data.images.load(str(textures / filename))
     mat = bpy.data.materials.new(name + "_Web")
     mat.use_nodes = True
     nodes = mat.node_tree.nodes
@@ -55,7 +60,8 @@ def export_model(keyword, name, roots):
         raise RuntimeError(name)
 
 
-export_model("IGV", "igv", ["IGV"])
-export_model("场桥", "yc", ["YC"])
-export_model("岸桥", "qc", ["QC"])
+if not container_only:
+    export_model("IGV", "igv", ["IGV"])
+    export_model("场桥", "yc", ["YC"])
+    export_model("岸桥", "qc", ["QC"])
 export_model("集装箱", "container", ["20尺集装箱", "40尺集装箱"])
