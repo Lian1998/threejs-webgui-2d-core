@@ -1,24 +1,19 @@
 <template>
-  <a-config-provider :theme="{ algorithm: theme.defaultAlgorithm }" :component-size="'small'" :locale="zhCN">
-    <div id="gui-container">
-      <!-- 遮罩 -->
-      <div id="gui-mask" />
+  <div id="gui-container">
+    <!-- 遮罩 -->
+    <div id="gui-mask" />
 
-      <!-- 视口 -->
-      <div id="gui-viewport" />
+    <!-- 视口 -->
+    <div id="gui-viewport" />
 
-      <InfoCard ref="historyReplayInfoCardRef" :min-width="1000" :instanceComponent="HistoryReplay" :instanceTitle="'历史回放'" :dragable="false" :resizable="false" />
+    <InfoCard ref="historyReplayInfoCardRef" :min-width="1000" :instanceComponent="HistoryReplay" :instanceTitle="'历史回放'" :dragable="false" :resizable="false" />
 
-      <div id="gui-footer-position" />
-    </div>
-  </a-config-provider>
+    <div id="gui-footer-position" />
+  </div>
 </template>
 
 <script setup lang="ts">
 import "./index.scss";
-
-import { theme } from "ant-design-vue";
-import zhCN from "ant-design-vue/es/locale/zh_CN";
 
 // 将 Ant-Design-Vue 计算的颜色变量注入到RootCss
 import { injectRootCssVars } from "@/themes/injectRootCss";

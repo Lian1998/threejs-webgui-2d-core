@@ -1,10 +1,9 @@
-import type { LayerHandle, Viewer } from "@core/index";
+import type { LayerHandle, ProjectionMode, Viewer } from "@core/index";
 import { DebugGUIManager } from "@core/dev/gui/DebugGUIManager";
 import { DebugRegistry, type DebugInspectable } from "@core/dev/gui/DebugRegistry";
 import { historyReplayInfoCardRef } from "@/onMap";
 import type { Controller } from "three/addons/libs/lil-gui.module.min.js";
 import { Layer } from "./enums";
-import { registerModelSwitch } from "./modelSwitch";
 import type { PortPresentation } from "./presentation";
 import { dark, switchTheme } from "./theme";
 
@@ -14,8 +13,65 @@ export function mountMapDebug(viewer: Viewer, presentation: PortPresentation, re
   const gui = manager.gui;
   // 常用操作保留在面板根部, 切换正在调试的底图实例时仍可操作.
   gui.add({ switchTheme }, "switchTheme").name(dark ? "切换到浅色" : "切换到深色");
+  const projectionTarget = {
+    get projection() {
+      return viewer.viewport.projection;
+    },
+    set projection(value: ProjectionMode) {
+      viewer.viewport.setProjection(value);
+    },
+  };
   gui.add({ openHistoryReplay: () => historyReplayInfoCardRef.value?.openInfoCard?.() }, "openHistoryReplay").name("打开历史回放面板");
-  registerModelSwitch(manager, viewer, presentation, ready);
+  let showingModels = false;
+  let modelsLoaded = false;
+  const modelButton = gui.add({ switchView }, "switchView").name("等待设备初始化").disable();
+  ready.then(
+    () => {
+      if (!viewer.disposed) modelButton.name("切换到三维").enable();
+    },
+    () => {
+      if (!viewer.disposed) modelButton.name("设备初始化失败");
+    },
+  );
+  const projectionControl = gui.add(projectionTarget, "projection", { 正交投影: "orthographic", 透视投影: "perspective" }).name("相机投影");
+  const stopProjection = viewer.viewport.onChange(() => projectionControl.updateDisplay());
+
+  async function switchView() {
+    if (showingModels) {
+      presentation.show2D();
+      showingModels = false;
+      modelButton.name("切换到三维");
+      modelButton.domElement.title = "";
+      return;
+    }
+
+    modelButton.disable().name("加载模型中...");
+    try {
+      if (!modelsLoaded) {
+        // 首次切换时才加载 GLTFLoader 和模型. 等待期间地图可能已经关闭.
+        const { loadPortModels } = await import("./models/portModels");
+        if (viewer.disposed) return;
+        const models = await loadPortModels(viewer);
+        if (viewer.disposed) {
+          models.dispose();
+          return;
+        }
+        presentation.attachModels(models);
+        modelsLoaded = true;
+      }
+      showingModels = presentation.show3D();
+      modelButton.name("返回二维");
+      modelButton.domElement.title = "右键旋转 / 左键平移 / 滚轮缩放";
+    } catch (error) {
+      if (viewer.disposed) return;
+      presentation.show2D();
+      console.error("[Map models]", error);
+      modelButton.name("模型加载失败, 重试三维");
+    } finally {
+      if (!viewer.disposed) modelButton.enable();
+    }
+  }
+
   const folder = gui.addFolder("二维图层显示").close();
   const controls = new Map<LayerHandle, Controller>();
   function syncLayers() {
@@ -50,6 +106,7 @@ export function mountMapDebug(viewer: Viewer, presentation: PortPresentation, re
     for (const entry of entries) registry.register(entry);
   });
   viewer.onDispose(() => {
+    stopProjection();
     stop();
     controls.clear();
     manager.destroy();

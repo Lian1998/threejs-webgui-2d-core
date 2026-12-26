@@ -15,7 +15,9 @@
 
 ## 地图调试面板
 
-展开右上角的 "WebGUI 地图调试". [业务调试入口](../../src-2dmapv3/debug.ts) 通过 DebugGUIManager 提供主题切换, 三维切换和 "二维图层显示". 图层创建后自动加入列表. 预定义区默认隐藏. 开发环境还可以在实例列表中选择底图对象, 修改线宽, 填充和透明度.
+展开右上角的 "WebGUI 功能调试". [业务调试入口](../../src-2dmapv3/debug.ts) 通过 DebugGUIManager 提供主题切换, "相机投影", 三维切换和 "二维图层显示". "相机投影" 可独立选择正交投影或透视投影, 与二维图元/三维模型的显示开关分别控制. 俯视地面时两种投影大小一致, 切到三维并倾斜观察可看到透视的近大远小效果. 图层创建后自动加入列表. 预定义区默认隐藏. 开发环境还可以在实例列表中选择底图对象, 修改线宽, 填充和透明度.
+
+主题切换沿用保存选择后刷新页面的方式. [mountMapApp](../../src/onMap/mount.ts) 根据 `data-theme` 为上层 ConfigProvider 选择 Ant Design Vue 浅色/暗色算法, 页面从该主题读取 token 并写入 `:root` 的 `--ant-*` 变量. 坐标页脚的文字和背景也使用这些变量.
 
 如果一直显示 "等待设备初始化", 先在浏览器 Network 的 WS 面板确认连接地址与 `.env/.env.development` 中的 `VITE_SOCKET_SERVICE` 一致. 改完环境变量后重启开发服务. [Socket.IO 分发](../../src/classes/SocketioHelper.ts) 兼容独立的 `initDevice` 事件和本地 mock 的 `messageReal` 包装. [设备初始化](../../src/data/initWebSocketData.ts) 按 QCMS, VMS, BMS 分组读取设备列表. REST 接口地址单独由 `VITE_API_SERVICE` 控制.
 

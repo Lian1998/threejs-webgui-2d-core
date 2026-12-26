@@ -13,16 +13,6 @@
                 }
             },
             {
-                "name": "QCTP.QC121.A",
-                "value": {
-                    "location": "QCTP.QC121.A",
-                    "x": 1641000,
-                    "y": 0,
-                    "enabled": "NO",
-                    "inService": "YES"
-                }
-            },
-            {
                 "name": "QCTP.QC092.E",
                 "value": {
                     "location": "QCTP.QC092.E",
@@ -33,32 +23,12 @@
                 }
             },
             {
-                "name": "QCTP.QC122.A",
-                "value": {
-                    "location": "QCTP.QC122.A",
-                    "x": 1641000,
-                    "y": 0,
-                    "enabled": "NO",
-                    "inService": "YES"
-                }
-            },
-            {
                 "name": "QCTP.QC081.C",
                 "value": {
                     "location": "QCTP.QC081.C",
                     "x": 400000,
                     "y": 208000,
                     "enabled": "YES",
-                    "inService": "YES"
-                }
-            },
-            {
-                "name": "QCTP.QC113.C",
-                "value": {
-                    "location": "QCTP.QC113.C",
-                    "x": 1641000,
-                    "y": 0,
-                    "enabled": "NO",
                     "inService": "YES"
                 }
             },
@@ -123,46 +93,6 @@
                 }
             },
             {
-                "name": "QCTP.QC122.C",
-                "value": {
-                    "location": "QCTP.QC122.C",
-                    "x": 1641000,
-                    "y": 0,
-                    "enabled": "NO",
-                    "inService": "YES"
-                }
-            },
-            {
-                "name": "QCTP.QC111.C",
-                "value": {
-                    "location": "QCTP.QC111.C",
-                    "x": 1641000,
-                    "y": 0,
-                    "enabled": "NO",
-                    "inService": "YES"
-                }
-            },
-            {
-                "name": "QCTP.QC111.A",
-                "value": {
-                    "location": "QCTP.QC111.A",
-                    "x": 1641000,
-                    "y": 0,
-                    "enabled": "NO",
-                    "inService": "YES"
-                }
-            },
-            {
-                "name": "QCTP.QC112.C",
-                "value": {
-                    "location": "QCTP.QC112.C",
-                    "x": 1641000,
-                    "y": 0,
-                    "enabled": "NO",
-                    "inService": "YES"
-                }
-            },
-            {
                 "name": "QCTP.QC101.E",
                 "value": {
                     "location": "QCTP.QC101.E",
@@ -219,16 +149,6 @@
                     "x": 850000,
                     "y": 208000,
                     "enabled": "YES",
-                    "inService": "YES"
-                }
-            },
-            {
-                "name": "QCTP.QC123.A",
-                "value": {
-                    "location": "QCTP.QC123.A",
-                    "x": 1641000,
-                    "y": 0,
-                    "enabled": "NO",
                     "inService": "YES"
                 }
             },
@@ -353,16 +273,6 @@
                 }
             },
             {
-                "name": "QCTP.QC112.A",
-                "value": {
-                    "location": "QCTP.QC112.A",
-                    "x": 1641000,
-                    "y": 0,
-                    "enabled": "NO",
-                    "inService": "YES"
-                }
-            },
-            {
                 "name": "QCTP.QC104.B",
                 "value": {
                     "location": "QCTP.QC104.B",
@@ -423,16 +333,6 @@
                 }
             },
             {
-                "name": "QCTP.QC123.C",
-                "value": {
-                    "location": "QCTP.QC123.C",
-                    "x": 1641000,
-                    "y": 0,
-                    "enabled": "NO",
-                    "inService": "YES"
-                }
-            },
-            {
                 "name": "QCTP.QC071.B",
                 "value": {
                     "location": "QCTP.QC071.B",
@@ -459,16 +359,6 @@
                     "x": 450000,
                     "y": 216000,
                     "enabled": "YES",
-                    "inService": "YES"
-                }
-            },
-            {
-                "name": "QCTP.QC113.A",
-                "value": {
-                    "location": "QCTP.QC113.A",
-                    "x": 1641000,
-                    "y": 0,
-                    "enabled": "NO",
                     "inService": "YES"
                 }
             },
@@ -509,16 +399,6 @@
                     "x": 350000,
                     "y": 216000,
                     "enabled": "YES",
-                    "inService": "YES"
-                }
-            },
-            {
-                "name": "QCTP.QC121.C",
-                "value": {
-                    "location": "QCTP.QC121.C",
-                    "x": 1641000,
-                    "y": 0,
-                    "enabled": "NO",
                     "inService": "YES"
                 }
             },

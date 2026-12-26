@@ -8,6 +8,7 @@
 }
 
 .hostory-replay-page {
+  position: relative;
   min-width: 1000px;
 
   .hostory-replay-page-container {
@@ -50,6 +51,12 @@
       position: relative;
 
       .ant-slider {
+        .slider-loaded-track {
+          position: absolute;
+          pointer-events: none;
+          border-radius: calc(var(--ant-border-radius-x-s) * 1px);
+        }
+
         // 给mark添加一个默认宽度, 不让文字换行
         .ant-slider-mark {
           .ant-slider-mark-text {
@@ -61,6 +68,8 @@
 
       // 自定义hover tooltip样式
       .tooltip-add {
+        // 提示只负责展示, 避免挡住轨道的 pointerleave 和拖拽事件.
+        pointer-events: none;
         font-family: var(--ant-font-family);
         position: absolute;
         top: calc(var(--ant-control-height) * -1px - 8px);
@@ -69,7 +78,7 @@
 
         padding: 6px 8px;
         min-width: 108px;
-        color: var(--ant-color-white);
+        color: var(--ant-color-text-light-solid);
         text-align: start;
         text-decoration: none;
         background-color: var(--ant-color-bg-spotlight);

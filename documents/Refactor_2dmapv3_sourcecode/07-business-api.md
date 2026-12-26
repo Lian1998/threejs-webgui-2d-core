@@ -70,7 +70,7 @@ function bindVehicle(viewer: Viewer, id: string, state: State<Igv>) {
 | [startMap 返回的 ready](../../src-2dmapv3/index.ts) | 等待设备初始化和图片注册流程结束, 再创建设备层并发起订阅 | 没有 initDevice 首包时会持续等待. 底图, REST 区域和首批实时位置独立到达 |
 | [loadDeviceSprites](../../src-2dmapv3/deviceSprites.ts) | 用 Promise.allSettled 收集注册结果, 单项失败会记录错误 | ready 成功仍可能缺图 |
 | [图片或文字句柄的 ready()](../../core/primitives/PrimitiveFactory.ts) | 等待调用时该图元的准备任务 | 文字随后变化会产生新任务, 也不能据此判断整张地图已显示 |
-| [三维开关](../../src-2dmapv3/modelSwitch.ts) | ready 后允许点击, 首次点击再加载模型 | 按钮禁用和 GLB 下载失败是两个阶段 |
+| [三维开关](../../src-2dmapv3/debug.ts) | ready 后允许点击, 首次点击再加载模型 | 按钮禁用和 GLB 下载失败是两个阶段 |
 
 建议先保留当前初始化顺序, 在按钮旁显示等待阶段, 图片失败时报告资源 ID. 如果项目需要首包前进入三维, [模型视图](../../src-2dmapv3/models/portModels.ts) 还需支持设备晚到后补挂载. 现有设备绘制函数只遍历调用时已有的设备. 单独解除按钮禁用可能得到空场景. 这些条件由业务定义, core 继续负责单项资源状态.
 

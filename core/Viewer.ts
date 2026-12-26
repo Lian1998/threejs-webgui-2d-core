@@ -17,7 +17,7 @@ import { LineBatchBackend } from "./render/lines/LineBatchBackend";
 import { GpuPicker } from "./picking/GpuPicker";
 import { InteractionController } from "./interaction/InteractionController";
 import { MotionController } from "./motion/MotionController";
-import { Viewport } from "./viewport/Viewport";
+import { Viewport, type ProjectionMode } from "./viewport/Viewport";
 
 export interface ViewerOptions {
   container: HTMLElement;
@@ -27,6 +27,7 @@ export interface ViewerOptions {
   scale?: number;
   controls?: boolean;
   cameraHeight?: number;
+  projection?: ProjectionMode;
   minScale?: number;
   maxScale?: number;
   tiltEnabled?: boolean;
@@ -144,6 +145,7 @@ export class Viewer {
           controls: options.controls,
           dprLimit: options.maxDpr,
           cameraHeight: options.cameraHeight,
+          projection: options.projection,
           minScale: options.minScale,
           maxScale: options.maxScale,
           tiltEnabled: options.tiltEnabled,
@@ -312,7 +314,7 @@ export class Viewer {
       text: this.textBackend.snapshot(),
       resources: this.resourceStore.snapshot(),
       pick: { ...this.picking.stats },
-      viewport: { ...this.viewport.state, cssSize: this.viewport.cssSize, dpr: this.viewport.dpr },
+      viewport: { ...this.viewport.state, projection: this.viewport.projection, cssSize: this.viewport.cssSize, dpr: this.viewport.dpr },
       webgl: {
         revision: THREE.REVISION,
         multiDraw: this.renderer.extensions.has("WEBGL_multi_draw"),

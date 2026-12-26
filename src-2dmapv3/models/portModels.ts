@@ -56,7 +56,7 @@ export async function loadPortModels(viewer: Viewer): Promise<ModelView> {
           flat = viewport.state;
           tiltEnabled = viewport.tiltEnabled;
           rotationEnabled = viewport.rotationEnabled;
-          viewer.setModelScene(scene, Order.Status);
+          viewer.setModelScene(scene, Order.Body);
           viewport.setTiltEnabled(true);
           viewport.setRotationEnabled(true);
           // 初始相机可能正对空泊位. 若视窗中没有设备或箱位, 聚焦最近的岸桥.
