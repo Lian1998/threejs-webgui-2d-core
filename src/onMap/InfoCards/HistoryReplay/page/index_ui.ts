@@ -15,11 +15,13 @@ export const timePicked = ref<[Dayjs, Dayjs]>([null, null]);
 export const timePickedClear = () => [0, 1].forEach((key) => (timePicked.value[key] = null));
 export const sliderMarks = ref<Record<number, any>>({});
 export const sliderValue = ref<number>(0);
+// 保留原始加载比例, 重新打开面板时恢复显示. 拖拽上限仍沿用原先两位小数的比例.
+export const sliderLoadedPercent = ref<number>(0);
 export const sliderLimitPercent = { value: 0.0 };
 export const sliderMin = ref<number>(0);
 export const sliderMax = ref<number>(0);
 export const xSpeed = ref<number>(1);
-export const extraDoms = { headerCloseBtn: undefined, sliderTrackAdd: undefined, tooltipAdd: undefined };
+export const extraDoms: { headerCloseBtn?: HTMLElement; sliderTrackAdd?: HTMLDivElement; tooltipAdd?: HTMLDivElement } = {};
 export const importBtnLoading = ref<boolean>(false);
 export const exportBtnLoading = ref<boolean>(false);
 
@@ -127,16 +129,16 @@ export const on_sliderStepChange = (step: number) => {
 
 /** 当进度条加载条的百分比发生改变 */
 export const on_sliderTrackAddChange = (percent: number) => {
+  sliderLoadedPercent.value = percent;
   const _percent = parseFloat(percent.toFixed(2));
   sliderLimitPercent.value = _percent;
 
   const sliderTrackAdd = extraDoms.sliderTrackAdd;
   if (sliderTrackAdd) {
     sliderTrackAdd.style.width = `${percent * 100}%`;
-    // #FFD3B6FF
-    // #DCEDC1FF
-    if (percent === 1.0) sliderTrackAdd.style.backgroundColor = "#DCEDC1FF";
-    else sliderTrackAdd.style.backgroundColor = "#FFD3B6FF";
+    // 颜色从当前 Ant 主题继承, 加载中使用警告色, 完成后使用成功色.
+    if (percent === 1.0) sliderTrackAdd.style.backgroundColor = "var(--ant-color-success-border)";
+    else sliderTrackAdd.style.backgroundColor = "var(--ant-color-warning-border)";
   }
 };
 
@@ -152,14 +154,14 @@ export const on_sliderTackChange = (value: number) => {
 /** 当进度条被hover时 */
 export const on_sliderRailHover = (hoverX: number, totalX: number) => {
   const tooltipAdd = extraDoms.tooltipAdd;
-  if (!tooltipAdd) return;
+  if (!tooltipAdd || !Number.isFinite(hoverX) || !Number.isFinite(totalX) || totalX <= 0) return;
 
   const _sliderMin = sliderMin.value;
   const _sliderMax = sliderMax.value;
-  const ratio = hoverX / totalX;
+  const ratio = Math.max(0, Math.min(1, hoverX / totalX));
   const ratioed_timeStamp = _sliderMin + (_sliderMax - _sliderMin) * ratio;
   const ratioed_time = dayjs(ratioed_timeStamp).format("MM-DD HH:mm:ss");
 
-  tooltipAdd.innerHTML = ratioed_time;
-  tooltipAdd.style.left = `${hoverX}px`;
+  tooltipAdd.textContent = ratioed_time;
+  tooltipAdd.style.left = `${ratio * 100}%`;
 };

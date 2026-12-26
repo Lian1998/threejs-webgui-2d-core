@@ -1,10 +1,12 @@
 import type { Vec2 } from "../contracts";
-import { OrthographicCamera, Vector3 } from "three";
+import { OrthographicCamera, PerspectiveCamera, Vector3 } from "three";
 import { MapControls } from "./MapControls";
+
+export type ProjectionMode = "orthographic" | "perspective";
 
 export interface ViewState {
   center: Vec2;
-  /** 每个世界单位对应的 CSS 像素数. */
+  /** 每个世界单位对应的 CSS 像素数. 透视模式以中心处沿相机水平方向的比例为准. */
   scale: number;
   /** 从垂直向下开始计算的倾角和绕 Y 轴的方位角, 单位为弧度. */
   tilt: number;
@@ -13,6 +15,9 @@ export interface ViewState {
 
 // 避免视线平行于地面, 使每个屏幕点都能反算出唯一的地面交点.
 const maxTilt = (80 * Math.PI) / 180;
+const perspectiveFov = 45;
+// 透视画面上边缘也必须朝向地面, 留 1 度余量避免交点趋向无穷远.
+const maxPerspectiveTilt = ((90 - perspectiveFov / 2 - 1) * Math.PI) / 180;
 
 export interface ViewportOptions {
   container?: HTMLElement;
@@ -22,7 +27,10 @@ export interface ViewportOptions {
   maxScale?: number;
   dprLimit?: number;
   controls?: boolean;
+  /** 正交模式的固定离地高度. 透视模式根据 scale 计算观察距离. */
   cameraHeight?: number;
+  /** 默认正交投影. 可通过 setProjection 在运行时切换. */
+  projection?: ProjectionMode;
   tiltEnabled?: boolean;
   rotationEnabled?: boolean;
   onResize?: (cssSize: Vec2, dpr: number) => void;
@@ -32,13 +40,20 @@ function finitePair(value: Vec2): void {
   if (value.length !== 2 || !value.every(Number.isFinite)) throw new Error("Expected two finite coordinates");
 }
 
-/** 维护正交相机和画布尺寸. 将屏幕位置反投影到地面, 按边界计算聚焦终点. */
+function validateProjection(projection: ProjectionMode): void {
+  if (projection !== "orthographic" && projection !== "perspective") throw new Error("Invalid projection mode");
+}
+
+/** 维护正交/透视相机和画布尺寸. 将屏幕位置反投影到地面, 按边界计算聚焦终点. */
 export class Viewport {
-  readonly camera: OrthographicCamera;
+  private readonly orthographicCamera: OrthographicCamera;
+  private readonly perspectiveCamera: PerspectiveCamera;
+  private projectionMode: ProjectionMode;
   readonly controls?: MapControls;
   private readonly height: number;
   private readonly point = new Vector3();
   private readonly direction = new Vector3();
+  private readonly rayDirection = new Vector3();
   private allowTilt: boolean;
   private allowRotation: boolean;
   private view: ViewState;
@@ -74,7 +89,10 @@ export class Viewport {
     this.view = { center: [...center], scale: this.clampScale(scale), tilt: 0, rotation: 0 };
     this.height = options.cameraHeight ?? 10_000;
     if (!Number.isFinite(this.height) || this.height <= 0) throw new Error("Camera height must be positive");
-    this.camera = new OrthographicCamera(-1, 1, 1, -1, 0.01, this.height * 10);
+    this.projectionMode = options.projection ?? "orthographic";
+    validateProjection(this.projectionMode);
+    this.orthographicCamera = new OrthographicCamera(-1, 1, 1, -1, 0.01, this.height * 10);
+    this.perspectiveCamera = new PerspectiveCamera(perspectiveFov, 1, 0.01, this.height * 10);
     this.allowTilt = options.tiltEnabled ?? false;
     this.allowRotation = options.rotationEnabled ?? false;
     try {
@@ -103,6 +121,24 @@ export class Viewport {
   get state(): Readonly<ViewState> {
     return { ...this.view, center: [...this.view.center] };
   }
+  get camera(): OrthographicCamera | PerspectiveCamera {
+    return this.projectionMode === "perspective" ? this.perspectiveCamera : this.orthographicCamera;
+  }
+  get projection(): ProjectionMode {
+    return this.projectionMode;
+  }
+
+  /** 切换时保留中心, 比例和方位角. 透视倾角会限制在整个画面都能与地面相交的范围内. */
+  setProjection(projection: ProjectionMode): void {
+    this.assertAlive();
+    validateProjection(projection);
+    if (projection === this.projectionMode) return;
+    this.projectionMode = projection;
+    this.view.tilt = Math.min(this.view.tilt, this.tiltLimit);
+    if (this.controls) this.controls.object = this.camera;
+    this.changed();
+  }
+
   get cssSize(): Vec2 {
     return [...this.size];
   }
@@ -139,7 +175,7 @@ export class Viewport {
     this.controls?.syncGestureMode();
   }
 
-  /** 保持相机当前位置和比例, 垂直向下看, 并让地图北向朝上. */
+  /** 以相机正下方为中心, 保持比例, 垂直俯视并让地图北向朝上. */
   resetOrientation(): void {
     const { x, z } = this.camera.position;
     this.setView({ center: [x, -z], tilt: 0, rotation: 0 });
@@ -164,7 +200,7 @@ export class Viewport {
     const requestedTilt = patch.tilt ?? this.view.tilt;
     const rotation = patch.rotation ?? this.view.rotation;
     if (!Number.isFinite(requestedTilt) || !Number.isFinite(rotation)) throw new Error("View angles must be finite");
-    const tilt = Math.max(0, Math.min(maxTilt, requestedTilt));
+    const tilt = Math.max(0, Math.min(this.tiltLimit, requestedTilt));
     if (center[0] === this.view.center[0] && center[1] === this.view.center[1] && nextScale === this.view.scale && tilt === this.view.tilt && rotation === this.view.rotation) return;
     this.view = { center: [...center], scale: nextScale, tilt, rotation };
     this.changed();
@@ -191,19 +227,45 @@ export class Viewport {
     const sin = Math.abs(Math.sin(this.view.rotation));
     const projectedWidth = width * cos + height * sin;
     const projectedHeight = (width * sin + height * cos) * Math.cos(this.view.tilt);
-    const fitScale = Math.min(availableWidth / Math.max(projectedWidth, 0.1), availableHeight / Math.max(projectedHeight, 0.1));
+    let fitScale = Math.min(availableWidth / Math.max(projectedWidth, 0.1), availableHeight / Math.max(projectedHeight, 0.1));
+    const center: Vec2 = [(bounds[0][0] + bounds[1][0]) / 2, (bounds[0][1] + bounds[1][1]) / 2];
+    if (this.projectionMode === "perspective") {
+      // 透视下远近两侧的比例不同. 将四角转为相机局部坐标, 求出所有角都落在留白区内的最小观察距离.
+      const focalLength = this.perspectiveFocalLength;
+      const inverseRotation = this.camera.quaternion.clone().invert();
+      const corner = new Vector3();
+      let distance = 0;
+      for (const x of [bounds[0][0], bounds[1][0]]) {
+        for (const y of [bounds[0][1], bounds[1][1]]) {
+          corner.set(x - center[0], 0, -(y - center[1])).applyQuaternion(inverseRotation);
+          distance = Math.max(distance, corner.z + Math.max((2 * focalLength * Math.abs(corner.x)) / availableWidth, (2 * focalLength * Math.abs(corner.y)) / availableHeight, 0.01));
+        }
+      }
+      fitScale = focalLength / distance;
+    }
     return {
       ...this.view,
-      center: [(bounds[0][0] + bounds[1][0]) / 2, (bounds[0][1] + bounds[1][1]) / 2],
+      center,
       scale: this.clampScale(scale ?? fitScale),
     };
   }
 
   screenToWorld(screen: Vec2): Vec2 {
     finitePair(screen);
-    // 正交相机的所有射线方向相同. 从近裁剪面出发, 沿视线走到地面 Y=0.
-    this.point.set((2 * screen[0]) / Math.max(1, this.size[0]) - 1, 1 - (2 * screen[1]) / Math.max(1, this.size[1]), -1).unproject(this.camera);
-    this.point.addScaledVector(this.direction, -this.point.y / this.direction.y);
+    const x = (2 * screen[0]) / Math.max(1, this.size[0]) - 1;
+    const y = 1 - (2 * screen[1]) / Math.max(1, this.size[1]);
+    const camera = this.camera;
+    if (this.projectionMode === "perspective") {
+      // 先在相机局部计算发散方向, 避免大坐标下用相近世界坐标相减导致精度损失.
+      const projection = camera.projectionMatrix.elements;
+      this.rayDirection.set(x / projection[0], y / projection[5], -1).applyQuaternion(camera.quaternion);
+      this.point.copy(camera.position);
+    } else {
+      // 正交射线互相平行. 从近裁剪面出发, 沿视线走到地面 Y=0.
+      this.point.set(x, y, -1).unproject(camera);
+      this.rayDirection.copy(this.direction);
+    }
+    this.point.addScaledVector(this.rayDirection, -this.point.y / this.rayDirection.y);
     return [this.point.x, -this.point.z];
   }
   worldToScreen(world: Vec2, height = 0): Vec2 {
@@ -212,7 +274,7 @@ export class Viewport {
     return [((this.point.x + 1) * this.size[0]) / 2, ((1 - this.point.y) * this.size[1]) / 2];
   }
 
-  /** 将起点下的地面位置移动到终点. 正交投影中, 距中心的地面偏移与缩放比例成反比. */
+  /** 将起点下的地面位置移动到终点. 两种投影的地面偏移均与 scale 成反比, 透视通过改变观察距离实现. */
   moveAnchor(from: Vec2, to: Vec2, scale: number): void {
     const source = this.screenToWorld(from);
     const destination = this.screenToWorld(to);
@@ -269,21 +331,41 @@ export class Viewport {
     const camera = this.camera;
     const halfWidth = Math.max(1, this.size[0]) / 2;
     const halfHeight = Math.max(1, this.size[1]) / 2;
-    camera.left = -halfWidth;
-    camera.right = halfWidth;
-    camera.top = halfHeight;
-    camera.bottom = -halfHeight;
-    camera.zoom = scale;
+    let distance: number;
+    if (camera instanceof OrthographicCamera) {
+      camera.left = -halfWidth;
+      camera.right = halfWidth;
+      camera.top = halfHeight;
+      camera.bottom = -halfHeight;
+      camera.zoom = scale;
+      distance = this.height / Math.cos(tilt);
+      camera.far = Math.max(this.height * 10, distance + (halfHeight / scale) * Math.tan(tilt) + 1);
+    } else {
+      camera.aspect = halfWidth / halfHeight;
+      // 焦距使用 CSS 像素. 距离 = 焦距 / 比例, 保持俯视切换时地面大小一致, 并保留透视的近大远小效果.
+      distance = this.perspectiveFocalLength / scale;
+      camera.zoom = 1;
+      camera.near = Math.min(0.01, distance / 100);
+      // 倾斜时画面上缘的地面比中心远很多, 远裁剪面需覆盖该交点, 避免缩小时截断地图.
+      const groundDepth = distance / (1 - Math.tan((perspectiveFov * Math.PI) / 360) * Math.tan(tilt));
+      camera.far = Math.max(this.height * 10, groundDepth * 2);
+    }
     // 先绕世界 Y 轴转向, 再绕相机自身的 X 轴俯仰. 不用 lookAt, 避免垂直俯视时丢失方位角.
     camera.rotation.set(tilt - Math.PI / 2, rotation, 0, "YXZ");
     if (tilt === 0) this.direction.set(0, -1, 0);
     else this.direction.set(0, 0, -1).applyQuaternion(camera.quaternion);
-    const distance = this.height / Math.cos(tilt);
     camera.position.set(center[0], 0, -center[1]).addScaledVector(this.direction, -distance);
-    camera.position.y = this.height;
-    camera.far = Math.max(this.height * 10, distance + (halfHeight / scale) * Math.tan(tilt) + 1);
+    if (camera instanceof OrthographicCamera) camera.position.y = this.height;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld(true);
+  }
+
+  private get tiltLimit(): number {
+    return this.projectionMode === "perspective" ? maxPerspectiveTilt : maxTilt;
+  }
+
+  private get perspectiveFocalLength(): number {
+    return Math.max(1, this.size[1]) / (2 * Math.tan((perspectiveFov * Math.PI) / 360));
   }
 
   /** 先更新矩阵和版本号, 再通知渲染与拾取. */

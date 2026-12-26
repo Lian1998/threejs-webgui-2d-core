@@ -4,7 +4,7 @@
 
 ## Viewer 建立哪些连接
 
-[Viewer.constructor](../../core/Viewer.ts) 把 canvas 加入容器, 创建 WebGLRenderer 和持有正交相机的 Viewport. 调整尺寸时由视口报告 CSS 宽高和设备像素比, Viewer 更新绘图缓冲区. 构造中途失败会逆序释放已登记的模块并移除画布.
+[Viewer.constructor](../../core/Viewer.ts) 把 canvas 加入容器, 创建 WebGLRenderer 和管理正交/透视相机的 Viewport. 默认使用正交投影. 调整尺寸时由视口报告 CSS 宽高和设备像素比, Viewer 更新绘图缓冲区. 构造中途失败会逆序释放已登记的模块并移除画布.
 
 - `viewer.layers` 管图层, 初始有 `default`, 顺序为 0. `viewer.registry` 登记图元, `viewer.entities` 登记设备. 三者的 ID 各有用途.
 - `viewer.resources` 暴露图片与字体的注册和注销. Viewer 内部将图集交给精灵和文字后端, 将四类后端注册到 BatchManager.
@@ -49,12 +49,14 @@
 | 业务坐标 | 大坐标可先减原点, 换算为米并按轴翻转 | [LocalCoordinateAdapter](../../core/coordinates/CoordinateAdapter.ts) 由业务显式调用 |
 | 地图和场景 | 地图 [x, y] 映射到 [x, height, -y], 旋转用弧度 | BasePrimitive.getEffectiveMatrix |
 | 窗口和画布 | clientX/Y 转成画布左上角起算的 CSS 像素 | [Viewport.clientToScreen](../../core/viewport/Viewport.ts) |
-| 画布和地面 | worldToScreen 可指定高度, screenToWorld 沿视线求 Y=0 交点 | Viewport 的正交相机 |
+| 画布和地面 | worldToScreen 可指定高度, screenToWorld 沿视线求 Y=0 交点 | Viewport 当前的正交/透视相机 |
 | 绘图缓冲区 | 设备像素比 (DPR) 默认上限为 2, 拾取用实际缓冲区尺寸换算 | Viewer 的 onResize 回调 |
 
-`scale` 表示每世界单位对应的 CSS 像素数. 倾斜会压缩地面在屏幕竖直方向的投影. 因此高处部件投影后再反算地面位置, 可能得到不同的地图坐标. `viewForBounds` 只计算目标视图, `fitBounds` 立即应用.
+`scale` 表示每世界单位对应的 CSS 像素数. 透视模式以中心处沿相机水平方向的比例为准, 通过改变观察距离缩放, 远处物体自然缩小. 倾斜会压缩地面在屏幕竖直方向的投影. 因此高处部件投影后再反算地面位置, 可能得到不同的地图坐标. `viewForBounds` 只计算目标视图, `fitBounds` 立即应用. 透视聚焦会逐角计算观察距离, 避免近侧角超出留白区.
 
-[MapControls](../../core/viewport/MapControls.ts) 将平移和缩放交给视口. `moveAnchor` 保持手势锚点下的地面位置. 倾斜和旋转手势默认关闭, 仍可用 `setView` 编程调整. 倾角限制在 0 到 80 度, 避免视线平行地面. `resetOrientation()` 回正视角并保留中心和比例.
+初始化可传入 `new Viewer({ container, projection: "perspective" })`. 运行时用 `viewer.viewport.setProjection("perspective")` 或 `setProjection("orthographic")` 切换, 从 `viewport.projection` 读取当前模式. 切换保留中心, 比例和方位角, 更新控制器和视口版本. `viewer.camera` 始终返回当前相机, 外部场景应在使用时读取, 避免长期保存旧相机引用.
+
+[MapControls](../../core/viewport/MapControls.ts) 将平移和缩放交给视口. `moveAnchor` 保持手势锚点下的地面位置. 倾斜和旋转手势默认关闭, 仍可用 `setView` 编程调整. 正交倾角上限为 80 度. 透视使用 45 度垂直视野角, 倾角上限为 66.5 度, 保证画面上缘的视线仍朝向地面. 切到透视时超出的倾角会被限制. `resetOrientation()` 垂直俯视相机正下方的位置, 保留比例.
 
 ## 暂停, 恢复和销毁
 

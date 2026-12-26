@@ -1,4 +1,4 @@
-import { Controls, MOUSE, TOUCH, type OrthographicCamera } from "three";
+import { Controls, MOUSE, TOUCH, type OrthographicCamera, type PerspectiveCamera } from "three";
 import type { Vec2 } from "../contracts";
 import type { Viewport } from "./Viewport";
 
@@ -10,7 +10,7 @@ type Pointer = { point: Vec2; action: MOUSE };
  * 原版 OrbitControls 在正上方会留一个很小的倾角. 这里独立记录方位角, 垂直俯视也能旋转地图.
  */
 export class MapControls extends Controls<ControlEvents> {
-  declare object: OrthographicCamera;
+  declare object: OrthographicCamera | PerspectiveCamera;
   readonly mouseButtons = { LEFT: MOUSE.PAN, MIDDLE: null, RIGHT: MOUSE.ROTATE } as const;
   readonly touches = { ONE: TOUCH.PAN, TWO: TOUCH.DOLLY_PAN };
   enablePan = true;

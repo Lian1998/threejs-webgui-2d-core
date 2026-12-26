@@ -11,7 +11,7 @@
 | 类 | 职责 | 阅读入口 |
 | --- | --- | --- |
 | [Viewer](../../core/Viewer.ts) | 装配渲染器, 视口和四类后端. 每帧先同步图元, 再绘制地面, 可选模型和标注. | `flushUpdates`, `renderColor`, `dispose` |
-| [Viewport](../../core/viewport/Viewport.ts) | 维护正交相机和画布尺寸. 将屏幕位置反投影到地面, 按边界计算聚焦终点. | `screenToWorld`, `viewForBounds` |
+| [Viewport](../../core/viewport/Viewport.ts) | 维护正交/透视相机和画布尺寸. 将屏幕位置反投影到地面, 按边界计算聚焦终点. | `setProjection`, `screenToWorld`, `viewForBounds` |
 | [MapControls](../../core/viewport/MapControls.ts) | 把鼠标和触摸手势交给视口. 单独保存方位角使垂直俯视时仍可旋转地图. | `connect`, `reset` |
 | [LocalCoordinateAdapter](../../core/coordinates/CoordinateAdapter.ts) | 按原点, 单位和轴方向在业务坐标与局部米坐标之间换算. 由调用方显式使用. | `toLocal`, `fromLocal` |
 | [FrameScheduler](../../core/scheduler/FrameScheduler.ts) | 合并同一帧的刷新请求. 动画和聚焦各自持有连续帧令牌, 全部释放后按需排帧. | `invalidate`, `acquireContinuous`, `run` |
