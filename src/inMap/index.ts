@@ -25,14 +25,11 @@ export async function init(): Promise<MapViewport> {
 
   // 初始化贴图
   await spriteAtlas.prepareSprite([
-    "/resource/sprites/AGV_Base.png",
-    "/resource/sprites/AGV_Header.png",
-    "/resource/sprites/AGV_Pin.png",
-    "/resource/sprites/AGV_Recharge.png",
-    "/resource/sprites/ASC_Gantry.png",
-    "/resource/sprites/STS_Gantry.png",
-    "/resource/sprites/STS_Trolley.png",
-    "/resource/sprites/TRUCK.png"
+    "/resource/sprites/agv_base.png",
+    "/resource/sprites/agv_header.png",
+    "/resource/sprites/asc_gantry.png",
+    "/resource/sprites/sts_gantry.png",
+    "/resource/sprites/trolley.png",
   ]); // prettier-ignore
 
   // 初始化渲染器挂载视口

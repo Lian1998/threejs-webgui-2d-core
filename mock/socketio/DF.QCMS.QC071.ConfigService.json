@@ -1,0 +1,71 @@
+[
+  {
+    "itemName": "DF.QCMS.QC071.ConfigService",
+    "itemValue": {
+      "cheId": "QC071",
+      "configs": [
+        {
+          "serviceConfig": "enable",
+          "serviceValue": "YES",
+          "description": "QC可用状态",
+          "paramType": "QCMS.ConfigService.enable"
+        },
+        {
+          "serviceConfig": "cycle",
+          "serviceValue": "CLOCK_BOTH",
+          "description": "循环方向",
+          "paramType": "QCMS.ConfigService.cycle"
+        },
+        {
+          "cheId": "QC071",
+          "serviceConfig": "late_ocr_enable",
+          "serviceValue": "1",
+          "description": "延时OCR",
+          "paramType": "QCMS.ConfigService.late_ocr_enable"
+        },
+        {
+          "cheId": "QC071",
+          "serviceConfig": "load_sequence_strategy",
+          "serviceValue": "3",
+          "description": "装船策略",
+          "paramType": "QCMS.ConfigService.load_sequence_strategy"
+        },
+        {
+          "cheId": "QC071",
+          "serviceConfig": "pt_wait_igv_befor_pickup_pf_enable",
+          "serviceValue": "0",
+          "description": "等待IGV信息",
+          "paramType": "QCMS.ConfigService.pt_wait_igv_befor_pickup_pf_enable"
+        },
+        {
+          "cheId": "QC071",
+          "serviceConfig": "disch_to_apron_bypass_pf_strategy",
+          "serviceValue": "1",
+          "description": "经过平台",
+          "paramType": "QCMS.ConfigService.disch_to_apron_bypass_pf_strategy"
+        },
+        {
+          "cheId": "QC071",
+          "serviceConfig": "disc_platform_prefer_select",
+          "serviceValue": "0",
+          "description": "卸船优先分配平台",
+          "paramType": "QCMS.ConfigService.disc_platform_prefer_select"
+        },
+        {
+          "cheId": "QC071",
+          "serviceConfig": "load_platform_prefer_select",
+          "serviceValue": "1",
+          "description": "装船优先分配平台",
+          "paramType": "QCMS.ConfigService.load_platform_prefer_select"
+        },
+        {
+          "cheId": "QC071",
+          "serviceConfig": "discharge_vehicle_type",
+          "serviceValue": "1",
+          "description": "车辆类型",
+          "paramType": "QCMS.ConfigService.discharge_vehicle_type"
+        }
+      ]
+    }
+  }
+]

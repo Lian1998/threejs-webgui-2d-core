@@ -1,12 +1,19 @@
 export enum ImageName {
-  Truck = "TRUCK",
-  Pin = "AGV_Pin",
-  Recharge = "AGV_Recharge",
-  AGV_Base = "AGV_Base",
-  AGV_Header = "AGV_Header",
-  ASC_Gantry = "ASC_Gantry",
-  STS_Gantry = "STS_Gantry",
-  STS_Trolley = "STS_Trolley",
+  Truck = "truck",
+  TruckReverse = "truck_reverse",
+  Pin = "pin",
+  Recharge = "recharge",
+  AGV_Base = "agv_base",
+  AGV_Header = "agv_header",
+  ASC_Gantry = "asc_gantry",
+  STS_Gantry = "sts_gantry",
+  TROLLEY = "trolley",
+  Vessel = "vessel",
+  CycleArrow = "arrow",
+  CycleTurn = "arrow_clock",
+  YardDoorLeft = "yard_door_left",
+  YardDoorRight = "yard_door_right",
+  Terminal = "terminal",
 }
 
 export enum Layer {

@@ -22,7 +22,7 @@ export class AGV implements GpuPickFeature {
 
     const normalColor = colorPalette.color("VARS.DEVICE_STATUS.NORMAL");
     const agvBase = new Sprite2D({
-      url: "/resource/sprites/AGV_Base.png",
+      url: "/resource/sprites/agv_base.png",
       mpp: calculateMpp(15, 2330),
       renderOrder: ThreejsRenderOrder.AGV_BASE,
       multiplyColor: normalColor.threeColor,
@@ -30,7 +30,7 @@ export class AGV implements GpuPickFeature {
     });
 
     const agvHeader = new Sprite2D({
-      url: "/resource/sprites/AGV_Header.png",
+      url: "/resource/sprites/agv_header.png",
       mpp: calculateMpp(15, 2330),
       renderOrder: ThreejsRenderOrder.AGV_HEADER,
     });

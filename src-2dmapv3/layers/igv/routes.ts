@@ -1,16 +1,16 @@
-import type { LinePrimitive, PolygonPrimitive, Viewer } from "@core/index";
+import type { LinePrimitive, PolygonPrimitive, SpritePrimitive, Viewer } from "@core/index";
 import { colorPalette } from "@/themes/ColorPaletteManager";
 import { socketioSubModule_map } from "@/data/initWebSocketData";
 import polygonClipping, { type MultiPolygon } from "polygon-clipping";
 import { millimeters } from "../../coordinates";
-import { Layer, Order } from "../../enums";
+import { ImageName, Layer, Order } from "../../enums";
 
 // 路径始终使用世界坐标, 不加入车辆的局部变换.
 export function addRoute(viewer: Viewer, id: string) {
   let active = false;
   let passed: LinePrimitive;
   let remaining: LinePrimitive;
-  let terminal: PolygonPrimitive;
+  let terminal: SpritePrimitive;
   let locks: PolygonPrimitive;
   socketioSubModule_map.registerListener<{ points: { x: number; y: number }[]; currentIndex: number }>(`DF.VMS.${id}.Route`, (value) => {
     const points = (value?.points ?? []).map((p) => millimeters(p.x, p.y));
@@ -49,23 +49,18 @@ export function addRoute(viewer: Viewer, id: string) {
     const position = path[path.length - 1];
     if (terminal) terminal.setPosition(position);
     else
-      terminal = viewer.primitives.addPolygon({
-        layer: Layer.Route,
+      terminal = viewer.primitives.addSprite({
+        layer: Layer.IgvInfo,
+        image: ImageName.Terminal,
         order: Order.Label,
         visible: active,
+        pickable: false,
+        // 旧版锚点从顶部起算, core 从底部起算, 因此 y 使用 1 - 0.8.
+        anchor: [0.3, 0.2],
+        size: [10, 10],
         transform: { position },
-        fill: colorPalette.color("IGV.ROUTE.TERMINAL").hex,
-        geometry: {
-          type: "Polygon",
-          polygon: {
-            outer: [
-              [0, 2],
-              [2, 0],
-              [0, -2],
-              [-2, 0],
-            ],
-          },
-        },
+        tint: colorPalette.color("IGV.ROUTE.TERMINAL").hex,
+        opacity: colorPalette.color("IGV.ROUTE.TERMINAL").opacity,
       });
   });
 

@@ -1,0 +1,15 @@
+[
+  {
+    "itemName": "DF.TruckStatistics",
+    "itemValue": [
+       {
+          "name": "B02",
+          "value": {
+            "inYard": 2,
+            "preGo": 0,
+            "preGi": 0
+          }
+        }
+    ]
+  }
+]

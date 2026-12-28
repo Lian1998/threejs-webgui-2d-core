@@ -1,0 +1,333 @@
+[
+  {
+    "itemName": "DF.AhtRequirement",
+    "itemValue": [
+      {
+        "name": "B10",
+        "value": {
+          "targetId": "B10",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "QC091",
+        "value": {
+          "targetId": "QC091",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "QC105",
+        "value": {
+          "targetId": "QC105",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "QC094",
+        "value": {
+          "targetId": "QC094",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "B12",
+        "value": {
+          "targetId": "B12",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "B09",
+        "value": {
+          "targetId": "B09",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "QC101",
+        "value": {
+          "targetId": "QC101",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "QC102",
+        "value": {
+          "targetId": "QC102",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "QC093",
+        "value": {
+          "targetId": "QC093",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "B01",
+        "value": {
+          "targetId": "B01",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "B11",
+        "value": {
+          "targetId": "B11",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "QC073",
+        "value": {
+          "targetId": "QC073",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "B19",
+        "value": {
+          "targetId": "B19",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "QC082",
+        "value": {
+          "targetId": "QC082",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "QC104",
+        "value": {
+          "targetId": "QC104",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "B21",
+        "value": {
+          "targetId": "B21",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "B15",
+        "value": {
+          "targetId": "B15",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "QC092",
+        "value": {
+          "targetId": "QC092",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "QC081",
+        "value": {
+          "targetId": "QC081",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "B13",
+        "value": {
+          "targetId": "B13",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "B07",
+        "value": {
+          "targetId": "B07",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "QC103",
+        "value": {
+          "targetId": "QC103",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "B06",
+        "value": {
+          "targetId": "B06",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "B08",
+        "value": {
+          "targetId": "B08",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "B04",
+        "value": {
+          "targetId": "B04",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "B17",
+        "value": {
+          "targetId": "B17",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "QC072",
+        "value": {
+          "targetId": "QC072",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "B16",
+        "value": {
+          "targetId": "B16",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "B03",
+        "value": {
+          "targetId": "B03",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "B02",
+        "value": {
+          "targetId": "B02",
+          "load": [],
+          "dsch": [
+            "V006",
+            "V005",
+            "V002"
+          ],
+          "yard": []
+        }
+      },
+      {
+        "name": "QC071",
+        "value": {
+          "targetId": "QC071",
+          "load": [],
+          "dsch": [
+            "V006",
+            "V005",
+            "V027",
+            "V015",
+            "V002",
+            "V022"
+          ],
+          "yard": []
+        }
+      },
+      {
+        "name": "B14",
+        "value": {
+          "targetId": "B14",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "B05",
+        "value": {
+          "targetId": "B05",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "B20",
+        "value": {
+          "targetId": "B20",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      },
+      {
+        "name": "B18",
+        "value": {
+          "targetId": "B18",
+          "load": [],
+          "dsch": [],
+          "yard": []
+        }
+      }
+    ]
+  }
+]

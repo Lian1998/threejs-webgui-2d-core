@@ -1,0 +1,22 @@
+[
+  {
+    "itemName": "DF.VesselVisit",
+    "itemValue": [
+      {
+        "name": "BUXCOS/003/2022",
+        "value": {
+          "berthingMode": "L",
+          "bowBollard": "49",
+          "bowBollardOffsetCm": 0,
+          "sternBollard": "65",
+          "sternBollardOffsetCm": 18,
+          "vesselClassification": "集装箱船",
+          "vesselCode": "MYTEST",
+          "vesselName": "MYTEST00",
+          "vesselVisit": "MYTEST/005/2021",
+          "vesselVisitPhase": "靠泊"
+        }
+      }
+    ]
+  }
+]

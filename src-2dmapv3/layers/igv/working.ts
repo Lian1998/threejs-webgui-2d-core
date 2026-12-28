@@ -43,7 +43,7 @@ export function addWorkingInfo(viewer: Viewer) {
       if (selected === name) highlight(name);
       const yard = yards.get(name);
       const qc = viewer.entities.get(name);
-      const text = yard ? `装 ${load} 卸 ${dsch} 移 ${move}` : `装 ${load} 卸 ${dsch}`;
+      const text = yard ? ` 装 ${load} \n 卸 ${dsch} \n 移 ${move} ` : ` 装 ${load} 卸 ${dsch} `;
       if (old) {
         old.setText(text);
         continue;
@@ -53,11 +53,11 @@ export function addWorkingInfo(viewer: Viewer) {
       const active = colorPalette.color("LABEL.WORKINGIGVS.DEFAULT.TEXT_BACKGROUND_SELECTED");
       let label: TextPrimitive;
       if (yard) {
-        const position = projected((yard.xMin + yard.xMax) / 2 + 3, yard.yMax - (name === "B01" ? 60 : 35));
+        const position = projected((yard.xMin + yard.xMax) / 2, yard.yMax - (name === "B01" ? 60 : 35));
         label = viewer.primitives.addText({
           layer: Layer.IgvWork,
           font: MAP_FONT,
-          fontSize: 2.7,
+          fontSize: 8,
           text,
           background,
           color: colorPalette.color("LABEL.WORKINGIGVS.YARD.TEXT").hex,
@@ -67,7 +67,7 @@ export function addWorkingInfo(viewer: Viewer) {
         label = viewer.primitives.addText({
           layer: Layer.IgvWork,
           font: MAP_FONT,
-          fontSize: 2.7,
+          fontSize: 3,
           text,
           background,
           color: colorPalette.color("LABEL.WORKINGIGVS.QC.TEXT").hex,
@@ -77,11 +77,11 @@ export function addWorkingInfo(viewer: Viewer) {
       } else continue;
       label.on("pointerenter", () => {
         highlight(name);
-        label.update({ fontSize: 3.1 });
+        label.update({ fontSize: yard ? 10 : 4 });
       });
       label.on("pointerleave", () => {
         highlight(selected);
-        label.update({ fontSize: 2.7 });
+        label.update({ fontSize: yard ? 8 : 3 });
       });
       label.on("select", () => {
         selected = name;

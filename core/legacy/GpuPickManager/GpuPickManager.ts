@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { GpuPickFeature } from "../interfaces/GpuPickFeature";
 import { trans2PickBufferMaterial } from "./trans2PickBufferMaterial";
 import { DEBUG_PICK_BUFFER_FRAME, DEBUG_PICK_BUFFER_RENDER_PERFORMANCE } from "./index";
-import { channel } from "./debug/visualization";
+import { channel } from "./debug/index";
 
 export type GpuPickMaterialMode = "uniform" | "attribute";
 

@@ -79,7 +79,7 @@ export const ITEMS_DEV = {
         TEXT_BACKGROUND_SELECTED: "#FAFA00AA",
       },
       QC: {
-        TEXT: "#47EE1DFF",
+        TEXT: "#1D8F20FF",
       },
       YARD: {
         TEXT: "#1D8F20FF",

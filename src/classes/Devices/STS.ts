@@ -33,7 +33,7 @@ export class STS implements GpuPickFeature {
 
     // 生成网格
     const stsGantry = new Sprite2D({
-      url: "/resource/sprites/STS_Gantry.png",
+      url: "/resource/sprites/sts_gantry.png",
       mpp: calculateMpp(35, 610),
       offset: [-21.0, 0.0],
       rotate: -Math.PI / 2,
@@ -42,14 +42,14 @@ export class STS implements GpuPickFeature {
       renderOrder: ThreejsRenderOrder.STS_GANTRY,
     });
     const stsMT = new Sprite2D({
-      url: "/resource/sprites/STS_Trolley.png",
+      url: "/resource/sprites/trolley.png",
       mpp: calculateMpp(18, 522),
       multiplyColor: trolleyColor.threeColor,
       opacity: trolleyColor.opacity,
       renderOrder: ThreejsRenderOrder.STS_TROLLEY,
     });
     const stsPT = new Sprite2D({
-      url: "/resource/sprites/STS_Trolley.png",
+      url: "/resource/sprites/trolley.png",
       mpp: calculateMpp(18, 522),
       multiplyColor: trolleyColor.threeColor,
       opacity: trolleyColor.opacity,

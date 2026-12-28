@@ -43,7 +43,7 @@ export function addYcs(viewer: Viewer) {
     entity.addPart("gantry", gantry);
     const trolley = viewer.primitives.addSprite({
       layer: Layer.YcTrolley,
-      image: ImageName.STS_Trolley,
+      image: ImageName.TROLLEY,
       order: Order.Body,
       size: [18, (90 * 18) / 522],
       tint: trolleyColor.hex,
@@ -63,19 +63,16 @@ export function addYcs(viewer: Viewer) {
     });
     entity.addPart("label", label);
 
-    const alertLabel = viewer.primitives.addText({
+    // 自动模式不显示状态图, 离线和维护分别使用旧版图片.
+    const statusIcon = viewer.primitives.addSprite({
       layer: Layer.YcLabel,
-      font: MAP_FONT,
-      fontSize: 2.2,
-      text: " ",
+      image: "status/communication_disconnected",
+      size: [4, 4],
       visible: false,
-      color: 0xffffff,
-      background: { color: 0xba243a, radius: 0.3, opacity: 1 },
-      padding: [0.25, 0.4, 0.25, 0.4],
       pickable: false,
       transform: { position: [0, 5] },
     });
-    entity.addPart("alerts", alertLabel);
+    entity.addPart("status", statusIcon);
     // 各部件共享本台设备的选中状态. 移出时如果仍处于选中状态, 标签继续高亮.
     const { background, color, order } = label.getOptions();
     let selected = false;
@@ -116,13 +113,15 @@ export function addYcs(viewer: Viewer) {
         entity.setPosition([v.x, v.y]);
         if ("status" in changed || "trolley" in changed || "cargo" in changed) {
           const tint = deviceColor(v.status);
-          gantry.setTint(tint.hex);
-          trolley.setTint(tint.darken(20).hex).setPosition([v.trolley, 0]);
+          gantry.update({ tint: tint.hex, opacity: tint.opacity });
+          trolley.update({ tint: tint.hex, opacity: tint.opacity, transform: { position: [v.trolley, 0] } });
           cargo.draw(v.cargo, v.trolley, 0, -Math.PI / 2);
         }
         if (!("alerts" in changed)) return;
-        const warning = Object.values(v.alerts).filter(Boolean).join(" ");
-        alertLabel.update({ text: warning || " ", visible: !!warning });
+        statusIcon.update({
+          visible: !!v.alerts.mode,
+          image: v.alerts.mode === "MT" ? "status/current_maintain" : "status/communication_disconnected",
+        });
       }),
     );
 

@@ -41,7 +41,7 @@ export function addIgvs(viewer: Viewer) {
       layer: layer.id,
       image: ImageName.AGV_Base,
       order: Order.Body,
-      size: [15, (440 * 15) / 2330],
+      size: [15, (33 * 15) / 150],
       tint: normalColor.hex,
       opacity: normalColor.opacity,
     });
@@ -50,7 +50,7 @@ export function addIgvs(viewer: Viewer) {
       layer: layer.id,
       image: ImageName.AGV_Header,
       order: Order.Header,
-      size: [15, (440 * 15) / 2330],
+      size: [15, (33 * 15) / 150],
     });
     entity.addPart("header", header);
 
@@ -69,19 +69,102 @@ export function addIgvs(viewer: Viewer) {
     });
     entity.addPart("label", label);
 
-    const alertLabel = viewer.primitives.addText({
-      layer: Layer.IgvLabel,
-      font: MAP_FONT,
-      fontSize: 2.2,
-      text: " ",
+    // 与 OpenLayers 状态栏保持相同顺序, 只排列当前激活的图标.
+    const offlineIcon = viewer.primitives.addSprite({
+      layer: Layer.IgvInfo,
+      image: "status/communication_disconnected",
+      size: [3, 3],
       visible: false,
-      color: 0xffffff,
-      background: { color: 0xba243a, radius: 0.3, opacity: 1 },
-      padding: [0.25, 0.4, 0.25, 0.4],
       pickable: false,
-      transform: { position: [0, 4] },
     });
-    entity.addPart("alerts", alertLabel);
+    entity.addPart("status/offline", offlineIcon);
+    const controlIcon = viewer.primitives.addSprite({
+      layer: Layer.IgvInfo,
+      image: "status/control_off",
+      size: [3, 3],
+      visible: false,
+      pickable: false,
+    });
+    entity.addPart("status/control", controlIcon);
+    const modeIcon = viewer.primitives.addSprite({
+      layer: Layer.IgvInfo,
+      image: "status/current_manual",
+      size: [3, 3],
+      visible: false,
+      pickable: false,
+    });
+    entity.addPart("status/mode", modeIcon);
+    const pauseIcon = viewer.primitives.addSprite({
+      layer: Layer.IgvInfo,
+      image: "status/Pause",
+      size: [3, 3],
+      visible: false,
+      pickable: false,
+    });
+    entity.addPart("status/pause", pauseIcon);
+    const fleetIcon = viewer.primitives.addSprite({
+      layer: Layer.IgvInfo,
+      image: "status/enabled_gray",
+      size: [3, 3],
+      visible: false,
+      pickable: false,
+    });
+    entity.addPart("status/fleet", fleetIcon);
+    const timeoutIcon = viewer.primitives.addSprite({
+      layer: Layer.IgvInfo,
+      image: "status/timeout",
+      size: [3, 3],
+      visible: false,
+      pickable: false,
+    });
+    entity.addPart("status/timeout", timeoutIcon);
+    const stopIcon = viewer.primitives.addSprite({
+      layer: Layer.IgvInfo,
+      image: "status/emergency_stop",
+      size: [3, 3],
+      visible: false,
+      pickable: false,
+    });
+    entity.addPart("status/stop", stopIcon);
+    const errorIcon = viewer.primitives.addSprite({
+      layer: Layer.IgvInfo,
+      image: "status/ecs_error_red",
+      size: [3, 3],
+      visible: false,
+      pickable: false,
+    });
+    entity.addPart("status/error", errorIcon);
+    const tosIcon = viewer.primitives.addSprite({
+      layer: Layer.IgvInfo,
+      image: "status/dispatch_not_available",
+      size: [3, 3],
+      visible: false,
+      pickable: false,
+    });
+    entity.addPart("status/tos", tosIcon);
+    const updateStatusIcons = () => {
+      const alerts = state.value.alerts;
+      let offset = -1.6;
+      modeIcon.update({ image: alerts.mode === "LOCAL" ? "status/control_local" : "status/current_manual" });
+      offlineIcon.update({ visible: !!alerts.offline, transform: { position: [-5 + offset, 4] } });
+      if (alerts.offline) offset += 3.2;
+      controlIcon.update({ visible: !!alerts.control, transform: { position: [-5 + offset, 4] } });
+      if (alerts.control) offset += 3.2;
+      modeIcon.update({ visible: !!alerts.mode, transform: { position: [-5 + offset, 4] } });
+      if (alerts.mode) offset += 3.2;
+      pauseIcon.update({ visible: !!alerts.pause, transform: { position: [-5 + offset, 4] } });
+      if (alerts.pause) offset += 3.2;
+      fleetIcon.update({ visible: !!alerts.fleet, transform: { position: [-5 + offset, 4] } });
+      if (alerts.fleet) offset += 3.2;
+      timeoutIcon.update({ visible: !!alerts.timeout, transform: { position: [-5 + offset, 4] } });
+      if (alerts.timeout) offset += 3.2;
+      stopIcon.update({ visible: !!alerts.stop, transform: { position: [-5 + offset, 4] } });
+      if (alerts.stop) offset += 3.2;
+      errorIcon.update({ visible: !!alerts.error, transform: { position: [-5 + offset, 4] } });
+      if (alerts.error) offset += 3.2;
+      tosIcon.update({ visible: !!alerts.tos, transform: { position: [-5 + offset, 4] } });
+      if (alerts.tos) offset += 3.2;
+    };
     // 各部件共享本台设备的选中状态. 移出时如果仍处于选中状态, 标签继续高亮.
     const highlightRoute = addRoute(viewer, id);
     const front = new CargoView(viewer, entity, Layer.IgvInventory, "front");
@@ -90,38 +173,49 @@ export function addIgvs(viewer: Viewer) {
       layer: Layer.IgvInfo,
       image: ImageName.Pin,
       size: [4, 4],
+      tint: 0xff0000,
+      // core 锚点从图片底部计算, 对应旧版从顶部计算的 [0.5, 0.8].
+      anchor: [0.5, 0.2],
       visible: false,
       pickable: false,
-      transform: { position: [0, 7] },
+      transform: { position: [0, 0] },
     });
     entity.addPart("workPin", workPin);
     const recharge = viewer.primitives.addSprite({
       layer: Layer.IgvInfo,
       image: ImageName.Recharge,
-      size: [2, 2],
+      size: [4, 4],
+      tint: 0xffc100,
       visible: false,
       pickable: false,
-      transform: { position: [-4, -3] },
     });
     entity.addPart("recharge", recharge);
     const battery = viewer.primitives.addText({
       layer: Layer.IgvInfo,
       font: MAP_FONT,
-      fontSize: 2.2,
+      fontSize: 1.6,
       text: " ",
       color: 0xffffff,
-      background: { color: 0x008850, radius: 0.3, opacity: 1 },
-      transform: { position: [0, -3] },
       pickable: false,
     });
     entity.addPart("battery", battery);
+    const batteryIcon = viewer.primitives.addSprite({
+      layer: Layer.IgvInfo,
+      image: "battery/20",
+      // 原图是 150 x 8 的横条, 使用车身缩放的 0.75 倍.
+      size: [11.25, 0.6],
+      visible: false,
+      pickable: false,
+      transform: { position: [0, -2.7] },
+    });
+    entity.addPart("batteryIcon", batteryIcon);
     let selected = false;
     let hovered = false;
     const updateLabel = () => {
       if (label.disposed) return;
       const active = selected || hovered;
       highlightRoute(active);
-      const style = active ? "SELECTED" : state.value.energy < 30 ? "LOWPOWER" : "DEFAULT";
+      const style = active ? "SELECTED" : state.value.energy <= 20 ? "LOWPOWER" : "DEFAULT";
       const background = colorPalette.color(`LABEL.IGV.${style}.TEXT_BACKGROUND`);
       label.update({
         color: colorPalette.color(`LABEL.IGV.${style}.TEXT`).hex,
@@ -152,23 +246,30 @@ export function addIgvs(viewer: Viewer) {
       state.watch((v, changed) => {
         if ("x" in changed || "y" in changed || "rotation" in changed) entity.setTransform({ position: [v.x, v.y], rotation: v.rotation });
         if ("rotation" in changed) {
+          // 车头锚点跟随车辆, 标签上下偏移和图片朝向则保持在地图坐标中.
+          const heading = ((v.rotation % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+          const flipped = heading === 0 || heading > Math.PI;
+          const offsetY = flipped ? 3 : -3;
+          const position: [number, number] = [-8 + Math.sin(v.rotation) * offsetY, Math.cos(v.rotation) * offsetY];
+          label.update({ transform: { position, rotation: -v.rotation } });
           label.setRotation(-v.rotation);
-          alertLabel.setRotation(-v.rotation);
+
           workPin.setRotation(-v.rotation);
           recharge.setRotation(-v.rotation);
           battery.setRotation(-v.rotation);
         }
-        if ("status" in changed) body.setTint(deviceColor(v.status).hex);
+        if ("status" in changed) body.update({ tint: deviceColor(v.status).hex, opacity: deviceColor(v.status).opacity });
         if ("alerts" in changed) {
-          const warning = Object.values(v.alerts).filter(Boolean).join(" ");
-          alertLabel.update({ text: warning || " ", visible: !!warning });
+          updateStatusIcons();
         }
+        // 只有当前正在充电并且低电量才显示文字
         if ("charging" in changed || "energy" in changed) {
           recharge.setVisible(v.charging);
+          batteryIcon.update({ visible: v.energy < 60, image: v.energy < 30 ? "battery/20" : "battery/40" });
           battery.update({
             visible: v.charging || v.energy < 60,
-            text: (v.charging ? "+" : "") + (v.energy ?? 0) + "%",
-            background: { color: v.energy < 30 ? 0xce2636 : v.energy < 60 ? 0xd67b12 : 0x008850, radius: 0.3, opacity: 1 },
+            text: (v.energy ?? 0).toString(),
+            color: v.energy < 30 ? 0xce2636 : v.energy < 60 ? 0xd67b12 : 0x008850,
           });
           updateLabel();
         }
@@ -214,9 +315,11 @@ export function addIgvs(viewer: Viewer) {
     socketioSubModule_map.registerListener<{ deviceStatus: string }>(`DF.VMS.${id}.DeviceStatus`, (v) => state.set({ status: v?.deviceStatus }));
     const alerts = state.value.alerts;
     let mode = initial.AhtStatus?.controlMode;
-    let plc = 2;
+    let plc: number | undefined;
     function updateMode() {
-      alerts.mode = plc === 0 ? "LOCAL" : plc === 1 ? "MAN" : mode === "Remote" ? "REMOTE" : "";
+      // 两个来源均到达后再判断. 0 为控制断开, 1 为本地, 2 为远程控制.
+      alerts.control = plc !== undefined && mode !== undefined && plc === 0 ? "OFF" : "";
+      alerts.mode = plc === undefined || mode === undefined ? "" : plc === 1 ? "LOCAL" : plc === 2 && mode === "Remote" ? "MAN" : "";
       state.set({ alerts });
     }
     socketioSubModule_map.registerListener<number>(`UA_VMS.VMS.${id}.PLC_PC.Control_Mode`, (v) => {

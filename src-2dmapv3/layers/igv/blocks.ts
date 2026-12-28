@@ -84,7 +84,7 @@ export function addBlocks(viewer: Viewer) {
         layer,
         text,
         font: MAP_FONT,
-        fontSize: 2,
+        fontSize: 4,
         order: Order.Label,
         color: colorPalette.color("BLOCK.TEXT").hex,
         transform: { position },
@@ -101,7 +101,6 @@ export function addBlocks(viewer: Viewer) {
       };
       fill.on("select", () => {
         selected = true;
-        console.log(value, isVMSAuto);
         highlight();
       });
       fill.on("deselect", () => {

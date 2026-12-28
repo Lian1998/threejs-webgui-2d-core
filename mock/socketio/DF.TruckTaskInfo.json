@@ -1,0 +1,20 @@
+[
+  {
+    "itemName": "DF.TruckTaskInfo",
+    "itemValue": [
+      {
+        "name": "B02_145",
+        "value": {
+          "truckIdList": [
+            "桂NC0556",
+            "桂P81886"
+          ],
+          "warningTruckIdList": [],
+          "overtimeTruckIdList": [],
+          "blockId": "B02",
+          "bayNo": "145"
+        }
+      }
+    ]
+  }
+]

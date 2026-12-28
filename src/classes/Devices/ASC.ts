@@ -25,14 +25,14 @@ export class ASC implements GpuPickFeature {
     ascMtPviot.position.x = -26.0;
 
     const ascGantry = new Sprite2D({
-      url: "/resource/sprites/ASC_Gantry.png",
+      url: "/resource/sprites/asc_gantry.png",
       mpp: calculateMpp(54, 6594),
       renderOrder: ThreejsRenderOrder.ASC_GANTRY,
       multiplyColor: normalColor.threeColor,
       opacity: normalColor.opacity,
     });
     const ascMT = new Sprite2D({
-      url: "/resource/sprites/STS_Trolley.png",
+      url: "/resource/sprites/trolley.png",
       mpp: calculateMpp(18, 522),
       renderOrder: ThreejsRenderOrder.ASC_TROLLEY,
       multiplyColor: trolleyColor.threeColor,

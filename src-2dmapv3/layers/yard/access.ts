@@ -1,14 +1,13 @@
-import type { Viewer, LinePrimitive, PolygonPrimitive, TextPrimitive, Vec2 } from "@core/index";
+import type { Viewer, SpritePrimitive, LinePrimitive, PolygonPrimitive, Vec2 } from "@core/index";
 import { socketioSubModule_map } from "@/data/initWebSocketData";
 import { colorPalette } from "@/themes/ColorPaletteManager";
 import { millimeters, projected } from "../../coordinates";
 import { yards } from "../../data/layout";
-import { Layer, Order } from "../../enums";
-import { MAP_FONT } from "../../mapLabels";
+import { ImageName, Layer, Order } from "../../enums";
 
 export function addAccess(viewer: Viewer) {
   viewer.layers.add({ id: Layer.Doors, order: Order.Doors });
-  const doors = new Map<string, TextPrimitive>();
+  const doors = new Map<string, { icon: SpritePrimitive }>();
   socketioSubModule_map.registerListener<
     {
       name: string;
@@ -24,29 +23,49 @@ export function addAccess(viewer: Viewer) {
     }[]
   >("DF.DoorControl", (items) => {
     if (!items?.length) {
-      for (const door of doors.values()) door.dispose();
+      for (const door of doors.values()) {
+        door.icon.dispose();
+      }
       doors.clear();
       return;
     }
     for (const { name, value } of items) {
       const door = doors.get(name);
       if (!value) {
-        door?.dispose();
+        door?.icon.dispose();
         doors.delete(name);
         continue;
       }
       const position = millimeters(value.X, value.Y);
       const open = value.Status === "Open";
-      const color = colorPalette.color(open ? "YARD.DOOR.ENABLE" : "YARD.DOOR.DISABLE").hex;
-      const text = (value.Position === "Right" ? "> " : "< ") + (value.DoorCode || name) + (open ? " OPEN" : " CLOSED");
-      const background = { color: value.areaBadEntry ? 0xda132b : color, radius: 0.3, opacity: 1 };
+      const tint = colorPalette.color(open ? "YARD.DOOR.ENABLE" : "YARD.DOOR.DISABLE");
       const transform = { position, rotation: (-(value.Angle || 0) * Math.PI) / 180 };
-      if (door) door.update({ text, background, transform });
-      else doors.set(name, viewer.primitives.addText({ layer: Layer.Doors, text, font: MAP_FONT, fontSize: 1.85, color: 0xffffff, background, transform }));
+      const image = value.Position === "Right" ? ImageName.YardDoorRight : ImageName.YardDoorLeft;
+      if (door) {
+        door.icon.update({ image, tint: tint.hex, opacity: tint.opacity, transform });
+      } else {
+        // 左右门禁使用各自的图片, 不通过旋转一张图片代替. 状态颜色沿用模板.
+        const icon = viewer.primitives.addSprite({ layer: Layer.Doors, image, size: [3.48, 3.48], tint: tint.hex, opacity: tint.opacity, transform });
+        let selected = false;
+        let hovered = false;
+        icon.on("pointerenter", () => {
+          hovered = true;
+        });
+        icon.on("pointerleave", () => {
+          hovered = false;
+        });
+        icon.on("select", () => {
+          selected = true;
+        });
+        icon.on("deselect", () => {
+          selected = false;
+        });
+        doors.set(name, { icon });
+      }
     }
   });
   viewer.layers.add({ id: Layer.BayBlock, order: Order.BayBlock });
-  const blocked = new Map<string, { area: PolygonPrimitive; border: LinePrimitive; label: TextPrimitive }[]>();
+  const blocked = new Map<string, { area: PolygonPrimitive; border: LinePrimitive }[]>();
   socketioSubModule_map.registerListener<
     {
       name: string;
@@ -69,7 +88,6 @@ export function addAccess(viewer: Viewer) {
         for (const old of list) {
           old.area.dispose();
           old.border.dispose();
-          old.label.dispose();
         }
       blocked.clear();
       return;
@@ -79,11 +97,10 @@ export function addAccess(viewer: Viewer) {
       for (const old of blocked.get(name) ?? []) {
         old.area.dispose();
         old.border.dispose();
-        old.label.dispose();
       }
       blocked.delete(name);
       if (!value?.areas?.length) continue;
-      const current: { area: PolygonPrimitive; border: LinePrimitive; label: TextPrimitive }[] = [];
+      const current: { area: PolygonPrimitive; border: LinePrimitive }[] = [];
       blocked.set(name, current);
       for (const a of value.areas) {
         const [x1, y1] = millimeters(a.startX, a.startBayY);
@@ -116,36 +133,26 @@ export function addAccess(viewer: Viewer) {
           width: 2,
           pickable: false,
         });
-        const label = viewer.primitives.addText({
-          layer: Layer.BayBlock,
-          font: MAP_FONT,
-          text: (a.doorCode || name) + " " + a.startBayNo + "-" + a.endBayNo,
-          fontSize: 2.1,
-          color: colorPalette.color("BLOCK.TEXT").hex,
-          order: Order.Label,
-          pickable: false,
-          transform: { position: [(x1 + x2) / 2, (y1 + y2) / 2] },
-        });
-        current.push({ area, border, label });
+        current.push({ area, border });
       }
     }
   });
   viewer.layers.add({ id: Layer.YardStatus, order: Order.YardStatus, pickable: false });
-  const busy = new Map<string, { label: TextPrimitive; ranges: number[][] }>();
+  const busy = new Map<string, { icon: SpritePrimitive; ranges: number[][] }>();
   function refresh() {
     const now = Date.now();
-    for (const { label, ranges } of busy.values()) label.setVisible(ranges.some(([start, end]) => start <= now && now < end));
+    for (const { icon, ranges } of busy.values()) icon.setVisible(ranges.some(([start, end]) => start <= now && now < end));
   }
   const timer = window.setInterval(refresh, 1000);
   viewer.onDispose(() => clearInterval(timer));
-  socketioSubModule_map.registerListener<{ name: string; value?: { yardPortNo: string; busyTimesList: string[] } }[]>("DF.BusyTime", (items) => {
+  socketioSubModule_map.registerListener<{ name: string; value?: { yardPortNo: string; busyTimesList: string | string[] } }[]>("DF.BusyTime", (items) => {
     if (!items?.length) {
-      for (const item of busy.values()) item.label.dispose();
+      for (const item of busy.values()) item.icon.dispose();
       busy.clear();
       return;
     }
     for (const { name, value } of items) {
-      busy.get(name)?.label.dispose();
+      busy.get(name)?.icon.dispose();
       busy.delete(name);
       const pair = value?.yardPortNo?.match(/(B\d+)(B\d+)/);
       if (!pair) continue;
@@ -153,17 +160,18 @@ export function addAccess(viewer: Viewer) {
         right = yards.get("B" + pair[2].slice(1).padStart(2, "0"));
       if (!left || !right) continue;
       const position = projected((left.xMin + left.xMax + right.xMin + right.xMax) / 4, 2397558.54);
-      const ranges = (value.busyTimesList ?? []).map((s) => s.split("~").map((t) => new Date(t.trim().replace(/-/g, "/")).getTime()));
-      const label = viewer.primitives.addText({
+      const times = Array.isArray(value.busyTimesList) ? value.busyTimesList : value.busyTimesList ? [value.busyTimesList] : [];
+      const ranges = times.map((s) => s.split("~").map((t) => new Date(t.trim().replace(/-/g, "/")).getTime())).filter((range) => range.length === 2 && range.every(Number.isFinite) && range[1] > range[0]);
+      // 模板的繁忙标记和路径终点共用 IGV_T 图案, 这里保留独立的红色样式.
+      const icon = viewer.primitives.addSprite({
         layer: Layer.YardStatus,
-        text: "BUSY",
-        font: MAP_FONT,
-        fontSize: 3,
-        color: 0xffffff,
-        background: { color: 0xe35236, opacity: 1, radius: 0.3 },
+        image: ImageName.Terminal,
+        size: [26.1, 26.1],
+        tint: 0xff0000,
+        visible: false,
         transform: { position },
       });
-      busy.set(name, { label, ranges });
+      busy.set(name, { icon, ranges });
     }
     refresh();
   });

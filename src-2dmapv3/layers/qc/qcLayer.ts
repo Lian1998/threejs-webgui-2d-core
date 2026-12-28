@@ -54,7 +54,7 @@ export function addQcs(viewer: Viewer) {
     entity.addPart("gantry", gantry);
     const mainTrolley = viewer.primitives.addSprite({
       layer: Layer.QcTrolley,
-      image: ImageName.STS_Trolley,
+      image: ImageName.TROLLEY,
       order: Order.Body,
       size: [18, (90 * 18) / 522],
       tint: trolleyColor.hex,
@@ -64,7 +64,7 @@ export function addQcs(viewer: Viewer) {
     entity.addPart("mainTrolley", mainTrolley);
     const portalTrolley = viewer.primitives.addSprite({
       layer: Layer.QcTrolley,
-      image: ImageName.STS_Trolley,
+      image: ImageName.TROLLEY,
       order: Order.Body,
       size: [18, (90 * 18) / 522],
       tint: trolleyColor.hex,
@@ -72,7 +72,7 @@ export function addQcs(viewer: Viewer) {
       transform: { position: [0, state.value.portal] },
     });
     entity.addPart("portalTrolley", portalTrolley);
-    const landTrolley = state.value.twin ? viewer.primitives.addSprite({ layer: Layer.QcTrolley, image: ImageName.STS_Trolley, size: [18, (90 * 18) / 522] }) : undefined;
+    const landTrolley = state.value.twin ? viewer.primitives.addSprite({ layer: Layer.QcTrolley, image: ImageName.TROLLEY, size: [16, (21 * 16) / 87] }) : undefined;
     if (landTrolley) entity.addPart("landTrolley", landTrolley);
     const label = viewer.primitives.addText({
       layer: Layer.QcLabel,
@@ -87,19 +87,93 @@ export function addQcs(viewer: Viewer) {
     });
     entity.addPart("label", label);
 
-    const alertLabel = viewer.primitives.addText({
+    // 与 OpenLayers 状态栏保持相同顺序, 只排列当前激活的图标.
+    const offlineIcon = viewer.primitives.addSprite({
+      layer: Layer.QcLabel,
+      image: "status/communication_disconnected",
+      size: [3, 3],
+      visible: false,
+      pickable: false,
+    });
+    entity.addPart("status/offline", offlineIcon);
+    const manualIcon = viewer.primitives.addSprite({
+      layer: Layer.QcLabel,
+      image: "status/current_manual",
+      size: [3, 3],
+      visible: false,
+      pickable: false,
+    });
+    entity.addPart("status/manual", manualIcon);
+    const bindIcon = viewer.primitives.addSprite({
+      layer: Layer.QcLabel,
+      image: "status/binded",
+      size: [3, 3],
+      visible: false,
+      pickable: false,
+    });
+    entity.addPart("status/bind", bindIcon);
+    const anchorIcon = viewer.primitives.addSprite({
+      layer: Layer.QcLabel,
+      image: "status/anchor_green",
+      size: [3, 3],
+      visible: false,
+      pickable: false,
+    });
+    entity.addPart("status/anchor", anchorIcon);
+    const mtIcon = viewer.primitives.addSprite({
+      layer: Layer.QcLabel,
+      image: "status/anchor_trolley_green",
+      size: [3, 3],
+      visible: false,
+      pickable: false,
+    });
+    entity.addPart("status/mt", mtIcon);
+    const stopIcon = viewer.primitives.addSprite({
+      layer: Layer.QcLabel,
+      image: "status/emergency_stop",
+      size: [3, 3],
+      visible: false,
+      pickable: false,
+    });
+    entity.addPart("status/stop", stopIcon);
+    const errorIcon = viewer.primitives.addSprite({
+      layer: Layer.QcLabel,
+      image: "status/ecs_error_red",
+      size: [3, 3],
+      visible: false,
+      pickable: false,
+    });
+    entity.addPart("status/error", errorIcon);
+    const updateStatusIcons = () => {
+      const alerts = state.value.alerts;
+      let offset = 8;
+      offlineIcon.update({ visible: !!alerts.offline, transform: { position: [12, 24 - offset] } });
+      if (alerts.offline) offset += 3.2;
+      manualIcon.update({ visible: !!alerts.manual, transform: { position: [12, 24 - offset] } });
+      if (alerts.manual) offset += 3.2;
+      bindIcon.update({ visible: !!alerts.bind, transform: { position: [12.5, 24 - offset] } });
+      if (alerts.bind) offset += 3.2;
+      anchorIcon.update({ visible: !!alerts.anchor, transform: { position: [12, 24 - offset] } });
+      if (alerts.anchor) offset += 3.2;
+      mtIcon.update({ visible: !!alerts.mt, transform: { position: [12, 24 - offset] } });
+      if (alerts.mt) offset += 3.2;
+      stopIcon.update({ visible: !!alerts.stop, transform: { position: [12, 24 - offset] } });
+      if (alerts.stop) offset += 3.2;
+      errorIcon.update({ visible: !!alerts.error, transform: { position: [12, 24 - offset] } });
+      if (alerts.error) offset += 3.2;
+    };
+    const manualLabel = viewer.primitives.addText({
       layer: Layer.QcLabel,
       font: MAP_FONT,
       fontSize: 2.2,
       text: " ",
       visible: false,
       color: 0xffffff,
-      background: { color: 0xba243a, radius: 0.3, opacity: 1 },
-      padding: [0.25, 0.4, 0.25, 0.4],
+      background: { color: 0xba243a, opacity: 1, radius: 0.3 },
       pickable: false,
       transform: { position: [0, 17] },
     });
-    entity.addPart("alerts", alertLabel);
+    entity.addPart("manualDuration", manualLabel);
     // 各部件共享本台设备的选中状态. 移出时如果仍处于选中状态, 标签继续高亮.
     const { background, color, order } = label.getOptions();
     let selected = false;
@@ -147,54 +221,50 @@ export function addQcs(viewer: Viewer) {
         slots.get(slot)?.draw(cargo, pair ? (suffix === "_L" ? -3.1 : 3.1) : 0, y);
       }
     };
-    // 循环方向使用局部箭头, 设备平移时无需重算顶点.
-    const leftArrow = viewer.primitives.addPolygon({
+    // 直行和回转分别使用旧版的两张图, 不再用直箭头代替回转图案.
+    const leftArrow = viewer.primitives.addSprite({
       layer: Layer.QcCycle,
+      image: ImageName.CycleArrow,
+      size: [11.31, 11.31],
       visible: false,
-      fill: 0x008800,
+      pickable: false,
       transform: { position: [-7, -28] },
-      geometry: {
-        type: "Polygon",
-        polygon: {
-          outer: [
-            [-4, -0.5],
-            [1, -0.5],
-            [1, -1.6],
-            [4, 0],
-            [1, 1.6],
-            [1, 0.5],
-            [-4, 0.5],
-          ],
-        },
-      },
     });
     entity.addPart("leftArrow", leftArrow);
-    const rightArrow = viewer.primitives.addPolygon({
+    const leftTurn = viewer.primitives.addSprite({
       layer: Layer.QcCycle,
+      image: ImageName.CycleTurn,
+      size: [11.31, 11.31],
       visible: false,
-      fill: 0x008800,
+      pickable: false,
+      transform: { position: [-7, -28] },
+    });
+    entity.addPart("leftTurn", leftTurn);
+    const rightArrow = viewer.primitives.addSprite({
+      layer: Layer.QcCycle,
+      image: ImageName.CycleArrow,
+      size: [11.31, 11.31],
+      visible: false,
+      pickable: false,
       transform: { position: [7, -28] },
-      geometry: {
-        type: "Polygon",
-        polygon: {
-          outer: [
-            [-4, -0.5],
-            [1, -0.5],
-            [1, -1.6],
-            [4, 0],
-            [1, 1.6],
-            [1, 0.5],
-            [-4, 0.5],
-          ],
-        },
-      },
     });
     entity.addPart("rightArrow", rightArrow);
+    const rightTurn = viewer.primitives.addSprite({
+      layer: Layer.QcCycle,
+      image: ImageName.CycleTurn,
+      size: [11.31, 11.31],
+      visible: false,
+      pickable: false,
+      transform: { position: [7, -28], rotation: Math.PI },
+    });
+    entity.addPart("rightTurn", rightTurn);
     const updateWarning = () => {
       const v = state.value;
-      const messages = Object.values(v.alerts).filter(Boolean);
-      if (v.manualSince) messages.push(Math.max(0, Math.floor((Date.now() - v.manualSince) / 1000)) + "s");
-      alertLabel.update({ text: messages.join(" ") || " ", visible: !!messages.length });
+      updateStatusIcons();
+      manualLabel.update({
+        text: v.manualSince ? Math.max(0, Math.floor((Date.now() - v.manualSince) / 1000)) + "s" : " ",
+        visible: !!v.manualSince,
+      });
     };
     const timer = window.setInterval(() => {
       if (state.value.manualSince) updateWarning();
@@ -205,12 +275,12 @@ export function addQcs(viewer: Viewer) {
         entity.setPosition([v.x, v.y]);
         if ("status" in changed || "main" in changed || "portal" in changed || "cargo" in changed) {
           const tint = deviceColor(v.status);
-          gantry.setTint(tint.hex);
-          const trolleyTint = tint.darken(20).hex;
+          gantry.update({ tint: tint.hex, opacity: tint.opacity });
+          const trolleyTint = tint.hex;
           const water = v.main + (v.twin ? 2 : 0);
-          mainTrolley.setTint(trolleyTint).setPosition([0, water]);
-          landTrolley?.setTint(trolleyTint).setPosition([0, v.main - 2]);
-          portalTrolley.setTint(trolleyTint).setPosition([0, v.portal]);
+          mainTrolley.update({ tint: trolleyTint, opacity: tint.opacity, transform: { position: [0, water] } });
+          landTrolley?.update({ tint: trolleyTint, opacity: tint.opacity, transform: { position: [0, v.main - 2] } });
+          portalTrolley.update({ tint: trolleyTint, opacity: tint.opacity, transform: { position: [0, v.portal] } });
           drawPair("MT_WS", water);
           if (v.twin) drawPair("MT_LS", v.main - 2);
           drawPair("PF_WS", -36);
@@ -218,11 +288,13 @@ export function addQcs(viewer: Viewer) {
           drawPair("PT", v.portal);
         }
         if ("cycle" in changed || "exception" in changed) {
-          const fill = colorPalette.color(v.exception ? "QC.CYCLE.INACTIVE" : "QC.CYCLE.ACTIVE").hex;
+          const tint = colorPalette.color(v.exception ? "QC.CYCLE.INACTIVE" : "QC.CYCLE.ACTIVE");
           const both = v.cycle === "CLOCK_BOTH" || v.cycle === "ANTI_CLOCK_BOTH";
-          const rotation = v.cycle === "ANTI_CLOCK_BOTH" || v.cycle === "ANTI_CLOCK_AND_CLOCK" ? Math.PI : 0;
-          leftArrow.update({ visible: both || v.cycle === "CLOCK_AND_ANTI_CLOCK", fill, transform: { rotation } });
-          rightArrow.update({ visible: both || v.cycle === "ANTI_CLOCK_AND_CLOCK", fill, transform: { rotation } });
+          const rotation = v.cycle === "ANTI_CLOCK_BOTH" ? Math.PI : 0;
+          leftArrow.update({ visible: both, tint: tint.hex, opacity: tint.opacity, transform: { rotation } });
+          rightArrow.update({ visible: both, tint: tint.hex, opacity: tint.opacity, transform: { rotation } });
+          leftTurn.update({ visible: v.cycle === "CLOCK_AND_ANTI_CLOCK", tint: tint.hex, opacity: tint.opacity });
+          rightTurn.update({ visible: v.cycle === "ANTI_CLOCK_AND_CLOCK", tint: tint.hex, opacity: tint.opacity });
         }
         if ("alerts" in changed || "manualSince" in changed) updateWarning();
       }),

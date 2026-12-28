@@ -1,5 +1,5 @@
-import type { Viewer, PolygonPrimitive, TextPrimitive, Vec2 } from "@core/index";
-import { socketioSubModule_map } from "@/data/initWebSocketData";
+import type { Viewer } from "@core/index";
+import { addVessels } from "./vesselLayer";
 import { colorPalette } from "@/themes/ColorPaletteManager";
 import { projected } from "../../coordinates";
 import { bollards } from "../../data/layout";
@@ -35,85 +35,5 @@ export function addSea(viewer: Viewer) {
     });
     viewer.primitives.addText({ layer, text, font: MAP_FONT, fontSize: 2.5, color, transform: { position: [x, y - 2.6] } });
   }
-  viewer.layers.add({ id: Layer.Vessel, order: Order.Vessel });
-  const ships = new Map<string, { hull: PolygonPrimitive; label: TextPrimitive }>();
-  socketioSubModule_map.registerListener<
-    {
-      name: string;
-      value?: {
-        vesselName: string;
-        bowBollard: string;
-        sternBollard: string;
-        berthingMode: string;
-      };
-    }[]
-  >("DF.VesselVisit", (items) => {
-    if (!Array.isArray(items)) return;
-    if (!items.length) {
-      for (const ship of ships.values()) {
-        ship.hull.dispose();
-        ship.label.dispose();
-      }
-      ships.clear();
-    }
-    for (const { name, value } of items) {
-      const old = ships.get(name);
-      const bow = bollards.get(String(value?.bowBollard).padStart(3, "0"));
-      const stern = bollards.get(String(value?.sternBollard).padStart(3, "0"));
-      if (!bow || !stern || !value) {
-        old?.hull.dispose();
-        old?.label.dispose();
-        ships.delete(name);
-        continue;
-      }
-      const [x, y] = projected((bow.positionX + stern.positionX) / 2, bow.positionY + 35);
-      const length = Math.abs(bow.positionX - stern.positionX);
-      if (!length) continue;
-      const half = length / 2;
-      const sign = value.berthingMode === "L" ? -1 : 1;
-      const outer: Vec2[] = [
-        [-half, -14],
-        [half * 0.75, -14],
-        [half, 0],
-        [half * 0.75, 14],
-        [-half, 14],
-      ].map(([dx, dy]) => [x + dx * sign, y + dy]);
-      const text = value.vesselName || name;
-      if (old) {
-        old.hull.setGeometry({ type: "Polygon", polygon: { outer } });
-        old.label.setText(text).setPosition([x, y]);
-        continue;
-      }
-      const hull = viewer.primitives.addPolygon({ layer: Layer.Vessel, fill: 0x92b8cb, geometry: { type: "Polygon", polygon: { outer } } });
-      const normal = colorPalette.color("LABEL.VESSEL.DEFAULT.TEXT_BACKGROUND");
-      const selected = colorPalette.color("LABEL.VESSEL.SELECTED.TEXT_BACKGROUND");
-      const label = viewer.primitives.addText({
-        layer: Layer.Vessel,
-        order: Order.Label,
-        text,
-        font: MAP_FONT,
-        fontSize: 4.5,
-        background: { color: normal.hex, opacity: normal.opacity, radius: 0.5 },
-        color: colorPalette.color("LABEL.VESSEL.DEFAULT.TEXT").hex,
-        transform: { position: [x, y] },
-        pickable: false,
-      });
-      hull.on("select", () => {
-        hull.setFill(0xffdf73);
-        label.update({
-          color: colorPalette.color("LABEL.VESSEL.SELECTED.TEXT").hex,
-          background: { color: selected.hex, opacity: selected.opacity, radius: 0.5 },
-        });
-      });
-      hull.on("deselect", () => {
-        hull.setFill(0x92b8cb);
-        label.update({
-          color: colorPalette.color("LABEL.VESSEL.DEFAULT.TEXT").hex,
-          background: { color: normal.hex, opacity: normal.opacity, radius: 0.5 },
-        });
-      });
-      ships.set(name, { hull, label });
-    }
-  });
-  socketioSubModule_map.subReal(undefined, "DF.VesselVisit");
+  addVessels(viewer);
 }

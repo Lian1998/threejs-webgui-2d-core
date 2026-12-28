@@ -7,6 +7,7 @@ import { ImageName, Layer, Order } from "../../enums";
 import { MAP_FONT } from "../../mapLabels";
 
 export function addTrucks(viewer: Viewer) {
+  // TODO 这个层 左边是集卡, 右边是集卡数量数字, 合并成一层显示即可
   viewer.layers.add({ id: Layer.TruckWork, order: Order.TruckWork });
   viewer.layers.add({ id: Layer.YardTrucks, order: Order.YardTrucks, minScale: 1.5 });
   const counts = new Map<string, TextPrimitive>();
@@ -33,23 +34,26 @@ export function addTrucks(viewer: Viewer) {
         counts.delete(name);
         continue;
       }
-      const text = "IN " + value.inYard + " / GO " + value.preGo + " / GI " + value.preGi;
+      const text = " 场内 " + value.inYard + " \n 预提 " + value.preGo + " \n 预送 " + value.preGi;
       if (old) {
         old.setText(text);
         continue;
       }
-      const position = projected((yard.xMin + yard.xMax) / 2 + 4, yard.yMin + 25);
+      const position = projected((yard.xMin + yard.xMax) / 2, yard.yMin + 25);
+      const normal = colorPalette.color("LABEL.WORKINGIGVS.DEFAULT.TEXT_BACKGROUND");
+      const background = { color: normal.hex, opacity: normal.opacity, radius: 0.3 };
+      const active = colorPalette.color("LABEL.WORKINGIGVS.DEFAULT.TEXT_BACKGROUND_SELECTED");
       const label = viewer.primitives.addText({
         layer: Layer.TruckWork,
         text,
         font: MAP_FONT,
-        fontSize: 2.2,
-        color: colorPalette.color("ANNOTATION").hex,
-        background: { color: colorPalette.color("BACKGROUND").hex, opacity: 0.8, radius: 0.3 },
+        fontSize: 8,
+        background,
+        color: colorPalette.color("LABEL.WORKINGIGVS.YARD.TEXT").hex,
         transform: { position },
       });
-      label.on("pointerenter", () => label.update({ fontSize: 2.7 }));
-      label.on("pointerleave", () => label.update({ fontSize: 2.2 }));
+      label.on("pointerenter", () => label.update({ fontSize: 10 }));
+      label.on("pointerleave", () => label.update({ fontSize: 8 }));
       counts.set(name, label);
     }
   });
@@ -99,29 +103,32 @@ export function addTrucks(viewer: Viewer) {
       const [x, y] = projected(bay.gposX + (reverse ? -4 : 33), bay.gposY + dy);
       const late = value.overtimeTruckIdList?.length || 0;
       const warning = value.warningTruckIdList?.length || 0;
-      const tint = colorPalette.color(late ? "TRUCK.OVERTIME" : warning ? "TRUCK.WARNING" : "TRUCK.NORMAL").hex;
+      const color = colorPalette.color(late ? "TRUCK.OVERTIME" : warning ? "TRUCK.WARNING" : "TRUCK.NORMAL");
+      const darkenColor = color.darken(20);
       const text = String((value.truckIdList?.length || 0) + late + warning);
-      const rotation = reverse ? Math.PI : 0;
+      // 反向集卡使用模板中的专用图案, 保持图案和数量文字的上下方向.
+      const image = reverse ? ImageName.TruckReverse : ImageName.Truck;
+      const rotation = 0;
       if (old) {
-        old.body.update({ tint, transform: { position: [x, y], rotation } });
+        old.body.update({ image, tint: color.hex, transform: { position: [x, y], rotation } });
         old.total.setText(text).setPosition([x - 3, y]);
         continue;
       }
       const body = viewer.primitives.addSprite({
         layer: Layer.YardTrucks,
-        image: ImageName.Truck,
-        size: [5, 5],
-        tint,
+        image,
+        size: [10, 10],
+        tint: color.hex,
         transform: { position: [x, y], rotation },
       });
       const total = viewer.primitives.addText({
         layer: Layer.YardTrucks,
         text,
         font: MAP_FONT,
-        fontSize: 2,
-        color: colorPalette.color("ANNOTATION").hex,
+        fontSize: 4,
+        color: darkenColor.hex,
         order: Order.Label,
-        transform: { position: [x - 3, y] },
+        transform: { position: [x + 1.6, y + 0.8] },
       });
       trucks.set(name, { body, total });
     }
