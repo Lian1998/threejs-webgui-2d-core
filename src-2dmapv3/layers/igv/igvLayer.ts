@@ -247,9 +247,10 @@ export function addIgvs(viewer: Viewer) {
         if ("x" in changed || "y" in changed || "rotation" in changed) entity.setTransform({ position: [v.x, v.y], rotation: v.rotation });
         if ("rotation" in changed) {
           // 车头锚点跟随车辆, 标签上下偏移和图片朝向则保持在地图坐标中.
-          const heading = ((v.rotation % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-          const flipped = heading === 0 || heading > Math.PI;
-          const offsetY = flipped ? 3 : -3;
+          // const heading = ((v.rotation % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+          // const flipped = heading === 0 || heading > Math.PI;
+          // const offsetY = flipped ? 3 : -3;
+          const offsetY = 3;
           const position: [number, number] = [-8 + Math.sin(v.rotation) * offsetY, Math.cos(v.rotation) * offsetY];
           label.update({ transform: { position, rotation: -v.rotation } });
           label.setRotation(-v.rotation);

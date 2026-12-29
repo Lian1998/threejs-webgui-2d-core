@@ -93,8 +93,9 @@ export function mountMapDebug(viewer: Viewer, presentation: PortPresentation, re
           presentation.setLayerVisible(layer.id, value);
         },
       };
-      const name = layer.id === Layer.Predefined ? "预定义禁行区" : layer.id;
-      controls.set(layer, folder.add(target, "visible").name(name));
+
+      // const name = layer.id === Layer.Predefined ? "预定义禁行区" : layer.id;
+      controls.set(layer, folder.add(target, "visible").name(layer.id));
     }
   }
   syncLayers();

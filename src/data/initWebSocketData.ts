@@ -2,6 +2,7 @@ import { ASCMap } from ".";
 import { STSMap } from ".";
 import { AGVMap } from ".";
 
+import { getTimeStampForSocketReq } from "@/classes/SocketioHelper";
 import { socketioMainModule } from "@/classes/SocketioHelper";
 import { SocketioSubModule } from "@/classes/SocketioHelper";
 export const socketioSubModule_map = new SocketioSubModule(socketioMainModule);
@@ -16,7 +17,7 @@ export const socketioSubModule_infocard_container = new SocketioSubModule(socket
 /** 全场点位可以先订阅. 设备图层等设备列表到达后再创建. */
 export function initWebSocketData() {
   return new Promise<void>((resolve) => {
-    socketioSubModule_map.registerListener<({ itemName: "QCMS"; itemValue: MapTypeV<typeof STSMap>[] } | { itemName: "VMS"; itemValue: MapTypeV<typeof AGVMap>[] } | { itemName: "BMS"; itemValue: MapTypeV<typeof ASCMap>[] })[]>("initDevice", (groups) => {
+    socketioSubModule_map.registerListener("initDevice", (groups) => {
       if (!Array.isArray(groups)) return;
       // 设备组可能乱序或缺少某一类. 只用组名判断设备类型.
       let received = false;
@@ -40,6 +41,40 @@ export function initWebSocketData() {
       resolve();
     });
     socketioSubModule_map.subReal(undefined, "initDevice");
+
+    // 连生产数据
+    // socketioMainModule.socket.on("initDevice", (response: any) => {
+    //   console.log("initDevice", response);
+    //   if (!Array.isArray(response.data)) return;
+    //   for (let i = 0; i < response.data.length; i++) {
+    //     const data = response.data[i];
+    //     const itemName = data["itemName"];
+    //     const itemValue = data["itemValue"];
+    //     if (!Array.isArray(itemValue)) continue;
+    //     if (itemName === "QCMS") {
+    //       for (let j = 0; j < itemValue.length; j++) {
+    //         const element = itemValue[j] as MapTypeV<typeof STSMap>;
+    //         if (element.cheId) STSMap.set(element.cheId, element);
+    //       }
+    //     }
+    //     //
+    //     else if (itemName === "VMS") {
+    //       for (let j = 0; j < itemValue.length; j++) {
+    //         const element = itemValue[j] as MapTypeV<typeof AGVMap>;
+    //         if (element.cheId) AGVMap.set(element.cheId, element);
+    //       }
+    //     }
+    //     //
+    //     else if (itemName === "BMS") {
+    //       for (let j = 0; j < itemValue.length; j++) {
+    //         const element = itemValue[j] as MapTypeV<typeof ASCMap>;
+    //         if (element.cheId) ASCMap.set(element.cheId, element);
+    //       }
+    //     }
+    //   }
+    //   resolve();
+    // });
+    // socketioMainModule.socket.emit("subReal", { id: getTimeStampForSocketReq(), event: "subReal", data: ["initDevice"] });
   });
 }
 
