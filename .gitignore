@@ -1,6 +1,16 @@
-# templates
+# 已经提交的文件 git rm -r --cached <文件路径>
+
+# 零碎提示词
+prompts
+
+# 大铲湾项目 openlayers 业务源代码
 _templates
+
+# 钦州项目 openlayers 业务源代码
 templates
+
+# tick文件解析json
+.scripts/output/**/ticks_*.json
 
 # PipeLine
 .husky/_
@@ -24,9 +34,7 @@ lerna-debug.log*
 # Artifacts
 node_modules
 dist
-dist-debug
-dist-core
-dist-ssr
+dist-*
 *.local
 package-lock.json
 pnpm-lock.yaml
@@ -43,15 +51,3 @@ pnpm-lock.yaml
 *.njsproj
 *.sln
 *.sw?
-
-# 脚本输出物
-output/.scripts/v1ticks/**/ticks_*.json
-!output/.scripts/v1ticks/*/ticks_000[0-3].json
-
-# 离线(库)构建
-!libs/**/dist
-
-# Packages锁
-pnpm-lock.yaml
-
-prompts

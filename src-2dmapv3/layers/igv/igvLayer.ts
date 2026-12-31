@@ -250,9 +250,8 @@ export function addIgvs(viewer: Viewer) {
           // const heading = ((v.rotation % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
           // const flipped = heading === 0 || heading > Math.PI;
           // const offsetY = flipped ? 3 : -3;
-          const offsetY = 3;
-          const position: [number, number] = [-8 + Math.sin(v.rotation) * offsetY, Math.cos(v.rotation) * offsetY];
-          label.update({ transform: { position, rotation: -v.rotation } });
+          // const position: [number, number] = [-8 + Math.sin(v.rotation) * offsetY, Math.cos(v.rotation) * offsetY];
+          // label.update({ transform: { position, rotation: -v.rotation } });
           label.setRotation(-v.rotation);
 
           workPin.setRotation(-v.rotation);

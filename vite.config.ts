@@ -67,6 +67,17 @@ export default defineConfig(({ command, mode }) => {
       port: 8056,
       host: true,
       strictPort: true,
+      // proxy: {
+      //   "/app-api": {
+      //     target: "http://localhost:8056/app-api",
+      //   },
+      //   "/socket-io-api": {
+      //     target: "http://10.16.11.51:17071",
+      //     changeOrigin: true,
+      //     ws: true,
+      //     secure: false,
+      //   },
+      // },
     },
     build: {
       target: "esnext",
